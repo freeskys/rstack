@@ -92,6 +92,14 @@ When a plan's Status becomes IMPLEMENTED, append `## Retrospective` to the plan:
 
 Opted-in repos get `R-retrospective` warnings on new or modified plans marked IMPLEMENTED that lack `## Retrospective`. The check looks for the heading only; read the first few retrospectives yourself to judge their quality. Recall needs no tool: the agent searches the plans itself.
 
+## Define and report verification
+
+When briefing an implementation task, state the behavior that must hold, the entry point users or CI actually invoke, and the applicable repository checks. Match the test to the behavior. For a CLI change involving flags or exit codes, run the command and assert its output and exit status. Make the condition under test the only reason the command can fail. Include the repository's module checks when dependencies change.
+
+In the existing completion report, give the commit SHA, the commands run against that revision, and their results. Name any required check that could not run and why. If a hook was blocked, identify the check it would have run and report any equivalent check run directly.
+
+For each blocking review finding, agree on a check that would fail with the original defect. Use the reviewer's reproduction when available. Report the result for each finding when requesting re-review, with enough detail for the reviewer to verify it independently. Reviewers should also check adjacent behavior affected by the same change.
+
 ## Install missing workflow skills
 
 Use these installation and verification steps for all six supported agents. Check the affected agent's plugin or skill list when available. A session's list only confirms availability for that agent. If you cannot inspect that list, report session discovery as unverified and offer installation if the user confirms the dependency is missing. A global audit requires `rtk` on `PATH` and a Ponytail plugin or global skill file for each Claude Code or Codex installation in scope. Repository-only audits skip these checks.

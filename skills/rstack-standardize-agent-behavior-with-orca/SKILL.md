@@ -36,13 +36,14 @@ If that executable cannot run, report its exact error and do not try another. Th
 
 ## Preflight paired Orca setup
 
-The preflight is read-only: do not start workers, create worktrees, install anything, or run `ORCA open`. Report these three results separately. None implies another.
+The preflight is read-only: do not start workers, create worktrees, install anything, or run `ORCA open`. Report each result separately. None implies another.
 
 | Result | Evidence |
 | --- | --- |
 | Installed skills | The agent discovers the `orca-cli` and `orchestration` stubs |
 | Static audit | The validator's output. It runs offline and needs no Orca executable |
 | Live runtime | `ORCA status --environment <target> --json` for the intended runtime reports `result.runtime.reachable: true` and `result.runtime.state: "ready"` |
+| Hook readiness | Check approval status for the intended harness and workspace if it is exposed. Otherwise report it as unverified. |
 
 Pin every status and catalog read: `<target>` is `local` for this machine, so `ORCA_ENVIRONMENT` or a pairing code cannot redirect it, or the paired server's `<id>`. Check each machine a role will run on.
 
@@ -54,9 +55,11 @@ Before each worker role's first dispatch, apply the Orca launch check in `rstack
 
 After each `worker-start`, compare `launch.requested` with `launch.effective` in its receipt (`--full --json`). If an explicit model or effort is absent from the effective options or differs, report it and ask the user before relying on that worker or dispatching more with that choice. For an approved no-override launch, report the effective values; there is no requested value to match.
 
+If Orca reports a hook approval prompt, identify the blocked task and where the user can resolve it. Include the hook changes if the harness shows them. Follow Orca's receipt for the existing dispatch. Once the prompt is resolved, confirm that Orca delivered the brief before treating the worker as started. If the start expires, follow the documented recovery for that dispatch.
+
 ## Brief reviewers
 
-Use a fresh reviewer thread for each initial task review. Dispatch the acceptance criteria and relevant constraints, base and head SHAs, changed paths, and a short test summary. Give the reviewer enough repository access to inspect the diff and trace callers. Keep planning and executor transcripts and full passing logs out of the initial brief. For re-review, include the previous findings and the new diff. Preserve the review gates and vendor pairing required by the active workflow.
+Use a fresh reviewer thread for each initial task review. Dispatch the acceptance criteria and relevant constraints, base and head SHAs, changed paths, and the executor's verification evidence from the base skill. Give the reviewer enough repository access to inspect the diff and trace callers. Keep planning and executor transcripts and full passing logs out of the initial brief. For re-review, include the new diff and each blocking finding with the check that verifies its fix and the result. Preserve the review gates and vendor pairing required by the active workflow.
 
 When a task depends on reviewed changes, create its gate with `gate-create` before dispatching the prerequisite workers. Require an explicit passing verdict on the exact commit; a succeeded review Task is not one. A completed review can still request changes. Integrate every approved prerequisite commit into the dependent's starting ref. Resolve its gate only after the passing verdict and that ref are both in place. Launch from that ref with `--base-branch` for a new worktree, or confirm the existing checkout already contains the commits.
 
