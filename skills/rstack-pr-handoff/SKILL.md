@@ -1,0 +1,28 @@
+---
+name: rstack-pr-handoff
+description: Use when explicitly invoked or when the user asks you to get a GitHub pull request ready for them to merge.
+---
+
+# PR handoff
+
+Own the work through verification, review, and required CI. Leave the merge to the user.
+
+## Scope and publication
+
+- Apply the repository's workflow and permissions. An explicit handoff request covers committing the requested change, a normal push to its task branch, and creating or updating its PR where repository rules allow. Follow repository rules for force-push and get separate authorization before changing existing auto-merge or merge queue settings unless already authorized. Never merge, enable auto-merge, enqueue the PR, push to the default branch, or bypass branch protection.
+- Identify the repository, PR or task branch, and intended base. For an existing PR, check live state, auto-merge, and queue membership when taking ownership, before each push or transition to ready for review, and at handoff. If auto-merge is active, the PR is queued, or either state cannot be confirmed, pause pushes and transitions to ready for review. Clear active settings only with authorization and verify the result. If someone else closes or merges the PR, report its observed state and stop.
+- If the user requests changes that withdraw readiness, clear the ready status by converting the open PR to draft as soon as permissions allow. Use `gh pr ready <PR> --undo` or the GitHub integration. If the transition fails or is disallowed, report that the PR is still ready for review and treat the failed transition as a blocker. Restore ready-for-review status after resolving the request and verifying and reviewing the revised head. Then wait for any checks or reviews that run only on ready PRs.
+
+## Verify and follow through
+
+1. Use the repo's existing implementation, verification, review, and branch-finishing stages. Record the base and exact head covered by local checks and review. Open or update the PR with a short summary and verification evidence.
+2. Monitor required CI and required reviewers, including configured review bots the repo requires. Use one PR watcher for check and review events when available. Otherwise use a single `gh pr checks <PR> --required --watch` for CI, then use the repository's review notification path or spaced status reads for outstanding reviews. Inspect new findings and failing checks when they arrive. Fix actionable blockers in scope. Advisory feedback alone does not make a pending review a requirement. Re-verify and re-review affected changes when fixes, rebases, or concurrent pushes change the diff. Refresh evidence against the new head and preserve collaborators' commits.
+3. Before handoff, refresh the live PR and compare its head and base with the evidence. For example, use `gh pr view <PR> --json url,state,isDraft,headRefOid,baseRefOid,mergeable,mergeStateStatus,reviewDecision,autoMergeRequest` and read `PullRequest.isInMergeQueue` via [GitHub GraphQL](https://docs.github.com/en/graphql/reference/pulls). Confirm mergeability, applicable branch rules, and current required checks and reviews for the PR head. Re-read the head and base after gathering check and review evidence. If either moved, refresh affected evidence before deciding. Resolve pending or unknown required state as far as possible.
+
+## Hand back the PR
+
+- **Ready to merge** — The PR is open, ready for review, and eligible for the user's merge action under the repo's rules. Verification, required checks, and required reviews cover the live head, and auto-merge and queue membership are both off. If the branch requires a queue, confirm the PR is eligible to enter it. Tell the user to enqueue it and identify any checks that run only after enqueueing.
+- **Waiting for required human approval** — The PR is open and ready for review, with required human approval confirmed as the sole remaining condition.
+- **Blocked** — Give the observed blocker, what you tried, and the next action needed. Include unknown required state, unresolved requests for changes, or any inability to confirm the PR is safe to hand back.
+
+Stop any watcher before the final report or asking for a decision you need from the user. Include the PR link, final head SHA, verdict or observed terminal state, verification and review results, and whether the PR is open, unmerged, and in draft.

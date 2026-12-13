@@ -24,6 +24,13 @@ The base audit leaves the choice of multi-task execution workflow to the user.
 - Follow the owner named in the routing table. If ownership is unclear, choose the applicable Superpowers skill first. Apply this fallback when proposing routing guidance.
 - Use the required core Ponytail skill. Deliver the smallest end-to-end change that meets the approved criteria and reuse existing entry points and tests. Keep work in one task when it can deliver the result on its own. Split only for independently testable results or a required dependency gate. Record unrelated ideas separately. Keep Ponytail's review and audit skills available on request.
 - Use the required RTK tool for routine shell output. Use `rtk bypass <command>` when exact output or full diagnostics are needed. Follow the repository's CodeGraph instructions and trace the path needed to deliver or verify the requested behavior. Widen the search only to resolve a concrete uncertainty.
+- Load the instructions for the active stage. Read each applicable guide once per session and follow references when the current step needs them. Use bounded tool output and keep full diagnostics available on demand. A read-only investigation ends with the findings and evidence. For a small, fully settled change in a repo that opts into the minimal design doc rule, implement the approved design directly as one task with the usual checks and review.
+
+### Brief workers
+
+Start delegated tasks and independent reviews in a fresh context, using the harness's no-history option when available. Give the worker the approved goal, scope, relevant constraints, exact checkout or diff, verification criteria, and pointers to the spec or evidence it needs. Keep coordinator transcripts, unrelated plans, and full passing logs out of the brief. For continuation in a new context, use the model-switch handoff below. When only review remains, brief a read-only reviewer on the exact revision and outstanding findings and reuse applicable verification evidence. Follow the repository's rules for when checks must run again.
+
+While waiting on an authorized task, use one completion notification or blocking wait when available. Read status and bounded diagnostics when an event, timeout, or blocker calls for them. If the harness has neither a wake nor a blocking wait, space out checks with backoff and surface changes that need action.
 
 ### Model selection
 
@@ -101,6 +108,12 @@ In the existing completion report, identify the verified commit SHA or local wor
 Keep review blockers tied to an approved requirement, a concrete regression, or a required check. For each blocker, report a check that reproduces the original defect and proves the fix. Re-review outstanding blockers and regressions introduced by their fixes. Record optional improvements separately. If the same blocker remains after the workflow's escalation, report the evidence and the decision needed instead of repeating an unchanged review.
 
 Finish when the delivered change meets the approved criteria and its required checks and reviews pass. Treat verified local changes as delivery when that is the requested scope. Follow the repository's instructions for plan status, commits, merges, and publication.
+
+## Resume after a model switch
+
+When an agent takes over unfinished work, put a short handoff in the active task brief or `work_state`. Include the approved goal and latest user corrections, repository and host, worktree path and branch, base and current head SHAs, staged, unstaged, and relevant untracked paths, completed work, checks observed on that revision, and the next unfinished step. If the outgoing agent stopped before leaving a handoff, reconstruct it from the worktree, task records, and available check output. Treat interrupted checks and missing results as unverified.
+
+Have the replacement confirm it can access the recorded checkout and reconcile the handoff with the actual diff before editing or reviewing. Preserve existing changes and repository permissions. If a different host cannot see the worktree, use an authorized way to preserve and transfer the needed changes, then verify the resulting diff. If that is unavailable, preserve the original checkout and report the blocker.
 
 ## Install missing workflow skills
 

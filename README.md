@@ -74,6 +74,10 @@ Checks and repository rules:
 - Stage owners, unless the repo assigns one: `brainstorming` then `writing-plans` for a new feature, `executing-plans` for one task, `systematic-debugging` for a bug, `test-driven-development` for new code, `gen-test` and `security-reviewer` when the repo has them, `requesting-code-review` and `receiving-code-review`, `verification-before-completion`, `finishing-a-development-branch`, `writing-skills`, and CodeGraph when the repo is indexed. Ponytail keeps the change small. Its review and audit skills run on request.
 - `AGENTS.md` holds the shared instructions, including `Plans and Specs`. `CLAUDE.md` is required and starts with `@AGENTS.md`. `GEMINI.md` and `QWEN.md` do the same when present. Pointer files stay within 20 lines. `.cursorrules`, when present, points at `AGENTS.md` and stays within five lines. One of `.agents/skills/` or `.claude/skills/` holds the skill copies. The other links to those copies, and that link directory may be gitignored so each machine can create it. The audit warns when the copies themselves are gitignored, and on a duplicate workflow skill, `caveman`, or `cavecrew`. Each plan and spec needs one status line under the title: `NOT IMPLEMENTED`, `IN PROGRESS`, or `IMPLEMENTED`.
 
+## Hand off a PR for human merge
+
+Install the optional skill with `--skill rstack-pr-handoff` in the Skills CLI command above. Invoke it by name or ask, “Get this PR ready for me to merge.” It follows the repository's verification and review workflow, monitors required GitHub checks and reviews, and reports whether the current PR head is ready to merge, waiting for required human approval, or blocked. You retain the merge decision. [PR handoff skill](skills/rstack-pr-handoff/SKILL.md)
+
 ## Sequence diagrams (opt-in)
 
 Ask the agent to add the sequence diagram rule to `AGENTS.md` under `Plans and Specs`. It checks for the rule before editing.

@@ -27,6 +27,8 @@ Check any fallback choices the user has already approved alongside the primary r
 
 For an approved no-override launch, start a fresh dispatch that omits both `--model` and `--effort`. `--retry-of` can inherit the prior model and effort. For a retry with an approved replacement, pass the replacement options and record the active Task and Dispatch IDs from the new receipt.
 
+Use the base skill's model-switch handoff in the replacement brief. Record the Run, Task, and old and replacement Dispatch IDs in `work_state`. Confirm the prior executor is settled before transferring its changes or letting the replacement write to a shared checkout or branch. A fresh worktree at the same commit needs any staged, unstaged, or untracked task changes accounted for before the replacement proceeds. A replacement reviewer receives the exact diff, acceptance criteria, available executor evidence, and any unresolved findings. Keep the review gate closed until the replacement gives an explicit passing verdict on the required commit.
+
 ## Resolve the Orca CLI
 
 Keep an executable the active workflow already pins, such as `"$ORCA_CLI_BIN_DIR/orca"`. Otherwise choose one in this order and reuse it for every Orca command ([Orca CLI skills](https://orca.dev/docs/cli/skills)):
@@ -63,7 +65,7 @@ If Orca reports a hook approval prompt, identify the blocked task and where the 
 
 ## Brief workers and verify handoffs
 
-Use one short task brief with the approved spec and task references, exact starting commit, allowed paths, acceptance criteria, and verification commands. Include the worktree or starting ref that contains prerequisites. When the target checkout already has changes, record which paths overlap the task and preserve those edits during integration.
+Apply the base skill's fresh-context briefing to new workers. Include the approved spec and task references, exact starting commit, allowed paths, acceptance criteria, verification commands, and the worktree or ref containing prerequisites. When the target checkout already has changes, record overlapping paths and preserve those edits during integration. Use the original Dispatch for follow-ups when the workflow calls for it and send the finding and current evidence.
 
 In `worker_done`, use the active Task and Dispatch IDs and report the exact resulting commit, the verification commands and outcomes, and checks that remain unverified. After a retry, use the replacement Dispatch ID for reports and follow-ups. A rejected completion report leaves the gate closed.
 
@@ -72,6 +74,8 @@ Use a fresh reviewer thread for each initial task review. Dispatch the acceptanc
 When a task depends on reviewed changes, create its gate with `gate-create` before dispatching the prerequisite workers. Require an explicit passing verdict on the exact commit; a succeeded review Task is not one. A completed review can still request changes. Integrate every approved prerequisite commit into the dependent's starting ref. Resolve its gate only after the passing verdict and that ref are both in place. Launch from that ref with `--base-branch` for a new worktree, or confirm the existing checkout already contains the commits.
 
 ## Close the review loop
+
+Use Orca's wake delivery as the completion signal. Once the launch receipt is handled and no independent work remains, yield to Orca with the Run pending. Act on the delivered question, escalation, or completion. Run `check` when the wake instructs you to. For a headless coordinator without wake delivery, use one agent-owned `ORCA orchestration check --run <run_id> --wait --timeout-ms 60000 --json` if supported. A watcher that only observes mail must use `--peek`. On an expected wake that fails or a wait that times out, inspect the affected Dispatch once with `worker-show` and use bounded `worker-read` only if needed. Avoid parallel waiters and repeated snapshots of unchanged Runs.
 
 Use the base skill's criteria for blockers and completion. Use the whole-branch review to check integration across tasks and the final working tree. If a failed review is replaced under a different Task ID, record the old Task as superseded once Orca confirms its worker is settled, then link the replacement. Use the replacement's verdict to decide the gate. A superseded Task still displayed as blocked does not keep the run open.
 
