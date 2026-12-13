@@ -22,8 +22,8 @@ The base audit leaves the choice of multi-task execution workflow to the user.
 ## Workflow defaults
 
 - Follow the owner named in the routing table. If ownership is unclear, choose the applicable Superpowers skill first. Apply this fallback when proposing routing guidance.
-- Use the required core Ponytail skill to keep changes small while honoring the assigned workflow, required tests, and review. Keep Ponytail's review and audit skills available on request.
-- Use the required RTK tool for routine shell output. Use `rtk bypass <command>` when exact output or full diagnostics are needed. Follow the repository's CodeGraph instructions for code exploration.
+- Use the required core Ponytail skill. Deliver the smallest end-to-end change that meets the approved criteria and reuse existing entry points and tests. Keep work in one task when it can deliver the result on its own. Split only for independently testable results or a required dependency gate. Record unrelated ideas separately. Keep Ponytail's review and audit skills available on request.
+- Use the required RTK tool for routine shell output. Use `rtk bypass <command>` when exact output or full diagnostics are needed. Follow the repository's CodeGraph instructions and trace the path needed to deliver or verify the requested behavior. Widen the search only to resolve a concrete uncertainty.
 
 ### Model selection
 
@@ -94,11 +94,13 @@ Opted-in repos get `R-retrospective` warnings on new or modified plans marked IM
 
 ## Define and report verification
 
-When briefing an implementation task, state the behavior that must hold, the entry point users or CI actually invoke, and the applicable repository checks. Match the test to the behavior. For a CLI change involving flags or exit codes, run the command and assert its output and exit status. Make the condition under test the only reason the command can fail. Include the repository's module checks when dependencies change.
+When briefing an implementation task, state the behavior that must hold, the entry point users or CI actually invoke, and the applicable repository checks. Match the test to the behavior. For a CLI change involving flags or exit codes, run the command and assert its output and exit status. Make the condition under test the only reason the command can fail. When an entry point, export, or interface changes, run the repository suite that covers its known callers before requesting review.
 
-In the existing completion report, give the commit SHA, the commands run against that revision, and their results. Name any required check that could not run and why. If a hook was blocked, identify the check it would have run and report any equivalent check run directly.
+In the existing completion report, identify the verified commit SHA or local working tree and give the commands run against it and their results. Name any required check that could not run and why. If a hook was blocked, identify the check it would have run and report any equivalent check run directly.
 
-For each blocking review finding, agree on a check that would fail with the original defect. Use the reviewer's reproduction when available. Report the result for each finding when requesting re-review, with enough detail for the reviewer to verify it independently. Reviewers should also check adjacent behavior affected by the same change.
+Keep review blockers tied to an approved requirement, a concrete regression, or a required check. For each blocker, report a check that reproduces the original defect and proves the fix. Re-review outstanding blockers and regressions introduced by their fixes. Record optional improvements separately. If the same blocker remains after the workflow's escalation, report the evidence and the decision needed instead of repeating an unchanged review.
+
+Finish when the delivered change meets the approved criteria and its required checks and reviews pass. Treat verified local changes as delivery when that is the requested scope. Follow the repository's instructions for plan status, commits, merges, and publication.
 
 ## Install missing workflow skills
 

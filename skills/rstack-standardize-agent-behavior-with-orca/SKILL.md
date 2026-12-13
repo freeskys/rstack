@@ -21,7 +21,11 @@ Run this command once for both sets of checks. The Orca workflow guidance applie
 
 Role defaults come from `rstack-changes-model`, the single source for harness, model, and effort. The static audit only checks that each Orca section points there. It does not check that any model can launch. The coordinator applies repository model overrides from `## Workflow models` in `AGENTS.md` when resolving the three roles. To set up, add, or change an override, invoke `rstack-changes-model` in the target repository. That skill asks for the whole set in one call. Do not re-check a role while the user is still choosing.
 
-Use the resolved Planning model for the interactive coordinator. For implementation and review, pass each role's harness and model to the Orca worker launch, including the selected effort when explicit. If the launch path cannot apply a saved model or effort, stop and ask the user. Never drop or substitute it on your own. When the user approves launching with no override, start a fresh dispatch that omits both `--model` and `--effort`. `--retry-of` can inherit the prior model and effort. Apply the Review choice to both per-task and whole-branch review, following any independent-vendor rule in the active workflow.
+Use the resolved Planning model for the interactive coordinator. For implementation and review, pass each role's harness and model to the Orca worker launch, including the selected effort when explicit. Apply the Review choice to both per-task and whole-branch review, following any independent-vendor rule in the active workflow.
+
+Check any fallback choices the user has already approved alongside the primary roles. Catalog presence and launch compatibility do not confirm remaining provider quota. If a launch cannot apply the approved model or the provider reports a usage limit, follow Orca's recovery receipt for that dispatch and retry the same task with the next approved compatible choice. Recheck the executor and reviewer vendor pairing together when either changes. If no approved pairing remains, report the blocker and ask once for the remaining choices. A same-vendor review needs an explicit exception if the workflow requires different vendors.
+
+For an approved no-override launch, start a fresh dispatch that omits both `--model` and `--effort`. `--retry-of` can inherit the prior model and effort. For a retry with an approved replacement, pass the replacement options and record the active Task and Dispatch IDs from the new receipt.
 
 ## Resolve the Orca CLI
 
@@ -57,11 +61,19 @@ After each `worker-start`, compare `launch.requested` with `launch.effective` in
 
 If Orca reports a hook approval prompt, identify the blocked task and where the user can resolve it. Include the hook changes if the harness shows them. Follow Orca's receipt for the existing dispatch. Once the prompt is resolved, confirm that Orca delivered the brief before treating the worker as started. If the start expires, follow the documented recovery for that dispatch.
 
-## Brief reviewers
+## Brief workers and verify handoffs
+
+Use one short task brief with the approved spec and task references, exact starting commit, allowed paths, acceptance criteria, and verification commands. Include the worktree or starting ref that contains prerequisites. When the target checkout already has changes, record which paths overlap the task and preserve those edits during integration.
+
+In `worker_done`, use the active Task and Dispatch IDs and report the exact resulting commit, the verification commands and outcomes, and checks that remain unverified. After a retry, use the replacement Dispatch ID for reports and follow-ups. A rejected completion report leaves the gate closed.
 
 Use a fresh reviewer thread for each initial task review. Dispatch the acceptance criteria and relevant constraints, base and head SHAs, changed paths, and the executor's verification evidence from the base skill. Give the reviewer enough repository access to inspect the diff and trace callers. Keep planning and executor transcripts and full passing logs out of the initial brief. For re-review, include the new diff and each blocking finding with the check that verifies its fix and the result. Preserve the review gates and vendor pairing required by the active workflow.
 
 When a task depends on reviewed changes, create its gate with `gate-create` before dispatching the prerequisite workers. Require an explicit passing verdict on the exact commit; a succeeded review Task is not one. A completed review can still request changes. Integrate every approved prerequisite commit into the dependent's starting ref. Resolve its gate only after the passing verdict and that ref are both in place. Launch from that ref with `--base-branch` for a new worktree, or confirm the existing checkout already contains the commits.
+
+## Close the review loop
+
+Use the base skill's criteria for blockers and completion. Use the whole-branch review to check integration across tasks and the final working tree. If a failed review is replaced under a different Task ID, record the old Task as superseded once Orca confirms its worker is settled, then link the replacement. Use the replacement's verdict to decide the gate. A superseded Task still displayed as blocked does not keep the run open.
 
 ## Resolve missing Orca skills
 
