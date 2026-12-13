@@ -57,48 +57,27 @@ Open the repo and run the audit.
   ![Which roles should change. Planning, Execution, and Review can be selected together. Cancel leaves AGENTS.md untouched.](docs/images/change-models-roles.png)
 - **One agent:** `--agent <id> --global-only` with `claude-code`, `codex`, `opencode`, `antigravity`, `pi`, or `kilo`. Grok Build has no `--agent` id. No `--agent` checks the whole machine. Run it on each host the workflow names.
 
-Plan, Execute, and Review. Orca is mandatory for a plan with two or more tasks. Each role picks its own harness and model. No vendor is locked in.
+Orca is required for plans with two or more tasks. Plan, Execute, and Review can each use a different harness and model. Install `orca-cli` and `orchestration` for the agents filling those roles. Save role overrides in `## Workflow models` in `AGENTS.md`. Before dispatch, confirm that the launch check accepts each override. Session-only choices are not saved. See [model selection](skills/rstack-changes-model/SKILL.md) for role defaults, supported models, and launch requirements.
 
-- Install `orca-cli` and `orchestration` for the agents that fill the roles.
-- Give each worker its own row in `## Workflow models` in `AGENTS.md`: harness, model, and effort. A row requests an override for that role. It counts as applied only after the launch check passes and the start receipt's effective options match. A session-only choice is not saved. Choosing the default, or Follow Execution for Review, deletes that row. The audit warns (`R-workflow-models`) on an outdated section intro, or a saved Review row on the same vendor as a saved Execution row. If this session cannot switch harness, start the next planning session with that choice.
-- Role defaults live only in `rstack-changes-model`. The offline audit checks that `Plan execution (Orca)` in each selected Claude Code or Codex configuration points there and keeps no model table of its own. Passing that audit, or installing the skill stubs, does not show that the Orca runtime is ready.
-- The preflight resolves the version-matched Orca CLI and requires `status --json` from the intended runtime, pinned with `--environment`. It starts no worker. Report installed skills, the static audit, and live runtime readiness separately. None implies another.
-- Before the first dispatch, check each worker role's harness, model, effort, host, and worktree mode. An override also needs `orchestration.worker-launch-preferences.v1` in the status capabilities of the Run home and any paired execution server. That launch check is separate from live readiness, and is unverified when that release cannot confirm it. An unsupported override is reported, never silently replaced. If you approve launching without one, start a fresh dispatch with neither `--model` nor `--effort`, because `--retry-of` can inherit the prior values. An explicit OpenCode model needs an existing worktree, so it cannot launch with the default `new-child`, and OpenCode takes no effort.
-- Named models, plan tier then execute tier, all at `medium`: Claude Code `claude-opus-5-5` and `claude-sonnet-5-5`, Codex `gpt-6.2-sol` and `gpt-6-luna`, Antigravity `gemini-4-carbon-medium` and `gemini-4-hydrogen-medium`, Grok Build `grok-4.7` for both. Any of them can fill any role. Planning and Review use the plan tier and Execution the execute tier; the picker notes a row on the other tier, and Planning and Execution on one vendor, without blocking either. Grok Build has one tier. Unless you save a Review row, Review uses the plan tier of a different vendor from Execution. The plan tier also serves fix escalation after failed reviews. OpenCode, Pi, and Kilo Code use the IDs from `opencode models`, `pi --list-models`, and `kilo models`, at `medium`, except OpenCode, which saves `default` because it accepts no effort. Any other ID can be chosen when that harness lists it. An Orca role must also pass the launch check. [Model selection](skills/rstack-changes-model/SKILL.md)
+The Orca preflight reports installed skills, the offline audit, and live runtime readiness separately. It starts no worker. Passing the audit or installing skill stubs does not establish that the runtime is ready. See the [Orca skill](skills/rstack-standardize-agent-behavior-with-orca/SKILL.md) for preflight and dispatch procedures.
 
 Checks and repository rules:
 
-- Claude Code and Codex file checks, when those agents are installed, cover skill routing, one Superpowers plugin, Ponytail, and the Orca items when that audit is on. That is not a requirement to use either vendor. Confirm skills yourself in OpenCode, Antigravity, Pi, Kilo Code, and Grok Build.
-- Claude Code keeps `_gstack-command`, `office-hours`, `autoplan`, and `gstack-ship` off. `plan-eng-review`, `plan-ceo-review`, and `review` run only when you invoke them.
-- `rtk` must be on `PATH`. Use `rtk bypass <command>` for exact output. Missing RTK fails every global audit. Missing Ponytail fails the Claude Code and Codex file checks when those agents are installed.
-- Stage owners, unless the repo assigns one: `brainstorming` then `writing-plans` for a new feature, `executing-plans` for one task, `systematic-debugging` for a bug, `test-driven-development` for new code, `gen-test` and `security-reviewer` when the repo has them, `requesting-code-review` and `receiving-code-review`, `verification-before-completion`, `finishing-a-development-branch`, `writing-skills`, and CodeGraph when the repo is indexed. Ponytail keeps the change small. Its review and audit skills run on request.
+- Claude Code and Codex checks cover skill routing, Superpowers, Ponytail, and Orca configuration when enabled. Other harnesses need a direct skill discovery check. These checks do not require using Claude Code or Codex.
+- Keep Claude Code's `_gstack-command`, `office-hours`, `autoplan`, and `gstack-ship` disabled. Invoke `plan-eng-review`, `plan-ceo-review`, and `review` only when needed.
+- `rtk` must be on `PATH` for global audits. Use `rtk bypass <command>` when exact command output is needed. Claude Code and Codex checks also require Ponytail when those agents are installed.
+- Follow the repository's stage owners. Otherwise use brainstorming and writing-plans for features, executing-plans for one-task plans, systematic-debugging for bugs, test-driven-development for new code, and the review and verification skills before finishing. Ponytail keeps changes small. Use CodeGraph when the repo is indexed.
 - `AGENTS.md` holds the shared instructions, including `Plans and Specs`. `CLAUDE.md` is required and starts with `@AGENTS.md`. `GEMINI.md` and `QWEN.md` do the same when present. Pointer files stay within 20 lines. `.cursorrules`, when present, points at `AGENTS.md` and stays within five lines. One of `.agents/skills/` or `.claude/skills/` holds the skill copies. The other links to those copies, and that link directory may be gitignored so each machine can create it. The audit warns when the copies themselves are gitignored, and on a duplicate workflow skill, `caveman`, or `cavecrew`. Each plan and spec needs one status line under the title: `NOT IMPLEMENTED`, `IN PROGRESS`, or `IMPLEMENTED`.
 
-## Hand off a PR for human merge
+## Optional workflow skills and rules
 
-Install the optional skill with `--skill rstack-pr-handoff` in the Skills CLI command above. Invoke it by name or ask, “Get this PR ready for me to merge.” It follows the repository's verification and review workflow, monitors required GitHub checks and reviews, and reports whether the current PR head is ready to merge, waiting for required human approval, or blocked. You retain the merge decision. [PR handoff skill](skills/rstack-pr-handoff/SKILL.md)
+| Feature | Setup | Behavior |
+| --- | --- | --- |
+| Hand off a PR for human merge | Install the optional skill with `--skill rstack-pr-handoff` in the Skills CLI command above. Invoke it by name or ask, “Get this PR ready for me to merge.” | It follows the repository's verification and review workflow, monitors required GitHub checks and reviews, and reports whether the current PR head is ready to merge, waiting for required human approval, or blocked. You retain the merge decision. [PR handoff skill](skills/rstack-pr-handoff/SKILL.md) |
+| Sequence diagrams (opt-in) | Ask the agent to add the sequence diagram rule to `AGENTS.md` under `Plans and Specs`. It checks for the rule before editing. | `brainstorming` diagrams runtime interactions in specs, and `writing-plans` diagrams task handoffs, including Orca review gates. Use inline Mermaid under `## Sequence diagram`, or one line: `Omitted: <reason>`. Opted-in repos get `R-sequence-diagram` warnings on new or modified docs, against `HEAD` by default. `--diff-base REV` includes commits since that revision. Reviewers check that the diagram or the omission matches the document. |
+| Minimal design docs (opt-in) | Ask the agent to add the minimal design doc rule to `AGENTS.md` under `Plans and Specs`. | A small change that the conversation fully settled gets no spec and no plan. It is built directly once you approve the design in the conversation. Any other spec holds only a status line, `## Goal`, `## Approaches`, and `## Design`. Opted-in repos get `R-design-doc` warnings on new or modified specs missing one of them. |
+| Retrospective memory (opt-in) | Ask the agent to add the retrospective memory rule to `AGENTS.md` under `Plans and Specs`. | Each plan that reaches `IMPLEMENTED` gets a short `## Retrospective` covering what worked, what didn't, and gotchas, under 150 words, system facts only and never secrets. In Orca the coordinator writes it once, after every task passes review. Before writing a new plan, the agent reads at most three earlier retrospectives from plans that touched the same folders, and none if none match. The plans are the memory, so it is committed, reviewed, and shared with the team. There is no tool, database, or background worker. Opted-in repos get `R-retrospective` warnings on new or modified `IMPLEMENTED` plans without that section, against `HEAD` by default or `--diff-base REV`. |
 
-## Sequence diagrams (opt-in)
-
-Ask the agent to add the sequence diagram rule to `AGENTS.md` under `Plans and Specs`. It checks for the rule before editing.
-
-Then `brainstorming` diagrams runtime interactions in specs, and `writing-plans` diagrams task handoffs, including Orca review gates. Use inline Mermaid under `## Sequence diagram`, or one line: `Omitted: <reason>`.
-
-Opted-in repos get `R-sequence-diagram` warnings on new or modified docs, against `HEAD` by default. `--diff-base REV` includes commits since that revision. Reviewers check that the diagram or the omission matches the document.
-
-## Minimal design docs (opt-in)
-
-Ask the agent to add the minimal design doc rule to `AGENTS.md` under `Plans and Specs`.
-
-Then a small change that the conversation fully settled gets no spec and no plan: it is built directly once you approve the design in the conversation. Any other spec holds only a status line, `## Goal`, `## Approaches`, and `## Design`. Opted-in repos get `R-design-doc` warnings on new or modified specs missing one of them.
-
-## Retrospective memory (opt-in)
-
-Ask the agent to add the retrospective memory rule to `AGENTS.md` under `Plans and Specs`.
-
-Then each plan that reaches `IMPLEMENTED` gets a short `## Retrospective`: what worked, what didn't, and gotchas, under 150 words, system facts only and never secrets. In Orca the coordinator writes it once, after every task passes review. Before writing a new plan, the agent reads at most three earlier retrospectives from plans that touched the same folders, and none if none match. The plans are the memory, so it is committed, reviewed, and shared with the team. There is no tool, database, or background worker.
-
-Opted-in repos get `R-retrospective` warnings on new or modified `IMPLEMENTED` plans without that section, against `HEAD` by default or `--diff-base REV`.
 
 ## License
 
