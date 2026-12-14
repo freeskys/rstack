@@ -1,0 +1,39 @@
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = (ROOT / 'skills/rstack-standardize-agent-behavior/SKILL.md').read_text()
+HANDOFF = (ROOT / 'skills/rstack-pr-handoff/SKILL.md').read_text()
+MODEL = (ROOT / 'skills/rstack-changes-model/SKILL.md').read_text()
+
+
+class OptionalWorkflowTest(unittest.TestCase):
+    def test_unattended_work_is_explicitly_opt_in_and_blocks_on_missing_decisions(self):
+        self.assertIn('## Optional unattended execution', BASE)
+        section = BASE.split('## Optional unattended execution', 1)[1].split('\n## ', 1)[0]
+        for term in ('only when', 'blocked', 'preserve', 'resume', 'untrusted', 'write'):
+            self.assertIn(term, section)
+
+    def test_issue_approval_and_queue_label_are_distinct(self):
+        section = BASE.split('## Optional unattended execution', 1)[1].split('\n## ', 1)[0]
+        for term in ('GitHub issue', 'queue label', 'human approval', 'verification'):
+            self.assertIn(term, section)
+
+    def test_ready_transition_head_check_is_not_atomic(self):
+        self.assertIn('not atomic', HANDOFF)
+        self.assertIn('draft', HANDOFF)
+        self.assertIn('reviewed commit', HANDOFF)
+
+    def test_same_vendor_is_a_choice_not_an_override_of_workflow_rules(self):
+        self.assertIn('same-vendor', MODEL)
+        self.assertIn('fresh context', MODEL)
+        self.assertIn('active workflow', MODEL)
+
+    def test_static_checks_are_not_runtime_evidence(self):
+        self.assertIn('static audit', BASE)
+        self.assertIn('skill discovery', BASE)
+        self.assertIn('end-to-end', BASE)
+
+
+if __name__ == '__main__':
+    unittest.main()

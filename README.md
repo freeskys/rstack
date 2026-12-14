@@ -74,6 +74,21 @@ After installing the skills, use `/name` in Claude Code or Kilo Code, `$name` in
 | [`/rstack-standardize-agent-behavior-with-orca`](skills/rstack-standardize-agent-behavior-with-orca/SKILL.md) | `$rstack-standardize-agent-behavior-with-orca` | Audits the base setup and Orca workflow, including runtime readiness for coordinating multi-task plans. |
 | [`/rstack-changes-model`](skills/rstack-changes-model/SKILL.md) | `$rstack-changes-model` | Lets you set up or change the harness, model, and effort for planning, execution, and review. |
 
+## Unattended workflows
+
+The interactive workflow remains the default. To opt in, tell the agent in a task prompt or define the policy in the target repository's `AGENTS.md`. An approved GitHub issue can serve as the spec and plan if the repository chooses it.
+
+| Define | What to include |
+| --- | --- |
+| Approval and queue | Who approves, how the agent verifies approval, and how work is queued. A label or completed form alone is not approval. |
+| Task | Goal, design, scope, steps, acceptance criteria, checks, and resolved blockers. |
+| Boundaries | Allowed actions and how to handle untrusted issue content. A restricted write gate is optional. |
+| Blockers and resume | Where to save progress and checks, how to report a blocker, and when to resume after a decision or quota reset. |
+
+Use mechanisms your environment actually supports. If approval cannot be verified or a required decision is missing, stop and report the blocker. Rstack provides guidance; it does not create the scheduler, approval check, notifications, or write gate. See [standardize agent behavior](skills/rstack-standardize-agent-behavior/SKILL.md#optional-unattended-execution) for the profile.
+
+Audit reports distinguish static checks from live discovery, launch compatibility, and end-to-end execution. [PR handoff](skills/rstack-pr-handoff/SKILL.md#verify-and-follow-through) explains the race between checking the reviewed commit and marking a PR ready.
+
 ## Optional workflow skills and rules
 
 | Claude Code / Kilo Code | Codex | What it does |

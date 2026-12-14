@@ -586,6 +586,9 @@ class ValidateTest(unittest.TestCase):
                 self.assertEqual(code, 0, out)
                 for key, message in messages.items():
                     (self.assertIn if key in expected else self.assertNotIn)(message, out)
+                if "vendor" in expected:
+                    self.assertIn("confirm whether the active workflow requires different vendors", out)
+                    self.assertNotIn("remove it to follow Execution", out)
 
     def test_workflow_models_check_needs_the_section(self):
         code, out = self.run_validate("--repo-only")

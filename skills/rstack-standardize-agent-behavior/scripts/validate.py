@@ -528,7 +528,7 @@ def workflow_models_problems(text):
     vendors = [HARNESS_VENDORS.get(harness.get(role)) for role in ("Execution", "Review")]
     if vendors[0] and vendors[0] == vendors[1]:
         problems.append(f"AGENTS.md: the Review row uses the same vendor as Execution ({vendors[0]}); "
-                        "remove it to follow Execution or pick another vendor")
+                        "confirm whether the active workflow requires different vendors; preserve an authorized same-vendor choice")
     return problems
 
 

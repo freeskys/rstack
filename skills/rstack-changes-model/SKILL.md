@@ -30,6 +30,8 @@ It prints the role defaults, the tier table, and the Review rule from this file 
 
 ## Models this skill can assign
 
+A user-selected same-vendor reviewer can still review in a fresh context; it offers a separate review but not a different vendor perspective. Honor the active workflow’s independent-vendor rule when one applies, and record any explicitly authorized exception.
+
 Any vendor can fill any role: Planning, Execution, or Review. These are the models the skill names itself. Every other ID comes from that harness's live catalog, and an Orca launch must also accept it.
 
 | Harness | Plan tier | Execute tier | Effort |
