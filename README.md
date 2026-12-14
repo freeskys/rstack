@@ -66,23 +66,23 @@ The Skills CLI may use the shared `.agents/skills` location, which OpenCode disc
 
 ## Standardize agent behavior
 
-Run these skill commands in Claude Code or Kilo Code after installing the skills. In Pi, use `/skill:<name>` instead; in Codex, OpenCode, Antigravity, or Grok Build, ask the agent to use the skill by name.
+After installing the skills, use `/name` in Claude Code or Kilo Code, `$name` in Codex, and `/skill:name` in Pi. In OpenCode, Antigravity, or Grok Build, ask the agent to use the skill by name. The same conventions apply to the optional skills below.
 
-| Command | What happens |
-| --- | --- |
-| [`/rstack-standardize-agent-behavior`](skills/rstack-standardize-agent-behavior/SKILL.md) | Audits the agent setup and repository conventions, and reports what needs attention. |
-| [`/rstack-standardize-agent-behavior-with-orca`](skills/rstack-standardize-agent-behavior-with-orca/SKILL.md) | Audits the base setup and Orca workflow, including runtime readiness for coordinating multi-task plans. |
-| [`/rstack-changes-model`](skills/rstack-changes-model/SKILL.md) | Lets you set up or change the harness, model, and effort for planning, execution, and review. |
+| Claude Code / Kilo Code | Codex | What happens |
+| --- | --- | --- |
+| [`/rstack-standardize-agent-behavior`](skills/rstack-standardize-agent-behavior/SKILL.md) | `$rstack-standardize-agent-behavior` | Audits the agent setup and repository conventions, and reports what needs attention. |
+| [`/rstack-standardize-agent-behavior-with-orca`](skills/rstack-standardize-agent-behavior-with-orca/SKILL.md) | `$rstack-standardize-agent-behavior-with-orca` | Audits the base setup and Orca workflow, including runtime readiness for coordinating multi-task plans. |
+| [`/rstack-changes-model`](skills/rstack-changes-model/SKILL.md) | `$rstack-changes-model` | Lets you set up or change the harness, model, and effort for planning, execution, and review. |
 
 ## Optional workflow skills and rules
 
-| Command | What it does |
-| --- | --- |
-| [`/rstack-modernize`](skills/rstack-modernize/SKILL.md) | Assesses an existing PR and updates its branch when it still fits. |
-| [`/rstack-pr-handoff`](skills/rstack-pr-handoff/SKILL.md) | Implements an approved plan, gets independent review, and opens a PR for your merge. |
-| [`/rstack-sequence-diagram`](skills/rstack-sequence-diagram/SKILL.md) | Toggles sequence diagrams for specs and plans. |
-| [`/rstack-minimal-design-docs`](skills/rstack-minimal-design-docs/SKILL.md) | Toggles minimal design docs for small changes. |
-| [`/rstack-retrospective-memory`](skills/rstack-retrospective-memory/SKILL.md) | Toggles retrospectives for completed plans. |
+| Claude Code / Kilo Code | Codex | What it does |
+| --- | --- | --- |
+| [`/rstack-modernize`](skills/rstack-modernize/SKILL.md) | `$rstack-modernize` | Assesses an existing PR and updates its branch when it still fits. |
+| [`/rstack-pr-handoff`](skills/rstack-pr-handoff/SKILL.md) | `$rstack-pr-handoff` | Implements an approved plan, gets independent review, and opens a PR for your merge. |
+| [`/rstack-sequence-diagram`](skills/rstack-sequence-diagram/SKILL.md) | `$rstack-sequence-diagram` | Toggles sequence diagrams for specs and plans. |
+| [`/rstack-minimal-design-docs`](skills/rstack-minimal-design-docs/SKILL.md) | `$rstack-minimal-design-docs` | Toggles minimal design docs for small changes. |
+| [`/rstack-retrospective-memory`](skills/rstack-retrospective-memory/SKILL.md) | `$rstack-retrospective-memory` | Toggles retrospectives for completed plans. |
 
 ## License
 
