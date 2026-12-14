@@ -17,8 +17,10 @@ Reuse existing installations. Ask before changing repository instructions.
 1. In orca mode, resolve the workflow models and their hosts first. Run rtk --version
    on the audit shell and each Orca role host. If RTK is missing, show the official
    install option and ask before installing it.
-2. Install rstack-standardize-agent-behavior and rstack-changes-model from
-   https://github.com/freeskys/rstack with the Skills CLI. In orca mode, also install
+2. Install rstack-standardize-agent-behavior, rstack-changes-model,
+   rstack-sequence-diagram, rstack-minimal-design-docs, and
+   rstack-retrospective-memory from https://github.com/freeskys/rstack with
+   the Skills CLI. In orca mode, also install
    rstack-standardize-agent-behavior-with-orca.
 3. Install Superpowers from https://github.com/obra/superpowers and core Ponytail from
    https://github.com/DietrichGebert/ponytail, using each agent's installer or the Skills CLI.
@@ -46,6 +48,22 @@ npx skills@latest add freeskys/rstack --global --skill '*' \
 
 One skill: `--skill rstack-changes-model` or `--skill rstack-standardize-agent-behavior`. The Orca audit needs both audit skills. The validator ships with the base skill.
 
+## Install for OpenCode
+
+Install all rstack skills for the current project from that project's directory:
+
+```sh
+npx skills@latest add freeskys/rstack --project --agent opencode --skill '*'
+```
+
+For all projects, use user-level scope instead:
+
+```sh
+npx skills@latest add freeskys/rstack --global --agent opencode --skill '*'
+```
+
+The Skills CLI may use the shared `.agents/skills` location, which OpenCode discovers alongside its own `.opencode/skills` directory. Global equivalents are `~/.agents/skills` and `~/.config/opencode/skills`. Ask OpenCode to use a skill by name; check its available skill list in a new session if discovery is unclear. To install from a local checkout, replace `freeskys/rstack` with the checkout's path.
+
 ## Standardize agent behavior
 
 Run these skill commands in Claude Code or Kilo Code after installing the skills. In Pi, use `/skill:<name>` instead; in Codex, OpenCode, Antigravity, or Grok Build, ask the agent to use the skill by name.
@@ -62,9 +80,17 @@ Run these skill commands in Claude Code or Kilo Code after installing the skills
 | --- | --- | --- |
 | Modernize an existing PR | Install the optional skill with `--skill rstack-modernize`. Invoke it by name or ask to modernize an existing PR. | It checks whether the PR still fits its current base before updating its branch, and reports whether it should be modernized, reworked, or considered for closure. [Modernize skill](skills/rstack-modernize/SKILL.md) |
 | Hand off a PR for human merge | Install the optional skill with `--skill rstack-pr-handoff` in the Skills CLI command above. Invoke it by name or ask, “Get this PR ready for me to merge.” | It follows the repository's verification and review workflow, monitors required GitHub checks and reviews, and reports whether the current PR head is ready to merge, waiting for required human approval, or blocked. You retain the merge decision. [PR handoff skill](skills/rstack-pr-handoff/SKILL.md) |
-| Sequence diagrams (opt-in) | Ask the agent to add the sequence diagram rule to `AGENTS.md` under `Plans and Specs`. It checks for the rule before editing. | `brainstorming` diagrams runtime interactions in specs, and `writing-plans` diagrams task handoffs, including Orca review gates. Use inline Mermaid under `## Sequence diagram`, or one line: `Omitted: <reason>`. Opted-in repos get `R-sequence-diagram` warnings on new or modified docs, against `HEAD` by default. `--diff-base REV` includes commits since that revision. Reviewers check that the diagram or the omission matches the document. |
-| Minimal design docs (opt-in) | Ask the agent to add the minimal design doc rule to `AGENTS.md` under `Plans and Specs`. | A small change that the conversation fully settled gets no spec and no plan. It is built directly once you approve the design in the conversation. Any other spec holds only a status line, `## Goal`, `## Approaches`, and `## Design`. Opted-in repos get `R-design-doc` warnings on new or modified specs missing one of them. |
-| Retrospective memory (opt-in) | Ask the agent to add the retrospective memory rule to `AGENTS.md` under `Plans and Specs`. | Each plan that reaches `IMPLEMENTED` gets a short `## Retrospective` covering what worked, what didn't, and gotchas, under 150 words, system facts only and never secrets. In Orca the coordinator writes it once, after every task passes review. Before writing a new plan, the agent reads at most three earlier retrospectives from plans that touched the same folders, and none if none match. The plans are the memory, so it is committed, reviewed, and shared with the team. There is no tool, database, or background worker. Opted-in repos get `R-retrospective` warnings on new or modified `IMPLEMENTED` plans without that section, against `HEAD` by default or `--diff-base REV`. |
+
+### Toggle repository rules
+
+Install these skills with the Skills CLI. Each command toggles its rule in the current repository's `AGENTS.md` and reports **enabled** or **disabled**. Use the same agent-specific invocation conventions as above.
+
+| Command | What happens when enabled |
+| --- | --- |
+| [`/rstack-sequence-diagram`](skills/rstack-sequence-diagram/SKILL.md) | Adds sequence diagrams to written specs and plans. |
+| [`/rstack-minimal-design-docs`](skills/rstack-minimal-design-docs/SKILL.md) | Keeps design documents minimal and allows small, settled changes to proceed without a spec or plan. |
+| [`/rstack-retrospective-memory`](skills/rstack-retrospective-memory/SKILL.md) | Adds short retrospectives to completed plans and uses relevant past retrospectives when planning. |
+
 
 
 ## License
