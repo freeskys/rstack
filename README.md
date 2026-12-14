@@ -76,22 +76,13 @@ Run these skill commands in Claude Code or Kilo Code after installing the skills
 
 ## Optional workflow skills and rules
 
-| Feature | Setup | Behavior |
-| --- | --- | --- |
-| Modernize an existing PR | Install the optional skill with `--skill rstack-modernize`. Invoke it by name or ask to modernize an existing PR. | It checks whether the PR still fits its current base before updating its branch, and reports whether it should be modernized, reworked, or considered for closure. [Modernize skill](skills/rstack-modernize/SKILL.md) |
-| Hand off a PR for human merge | Install the optional skill with `--skill rstack-pr-handoff` in the Skills CLI command above. Invoke it by name or ask, “Get this PR ready for me to merge.” | It follows the repository's verification and review workflow, monitors required GitHub checks and reviews, and reports whether the current PR head is ready to merge, waiting for required human approval, or blocked. You retain the merge decision. [PR handoff skill](skills/rstack-pr-handoff/SKILL.md) |
-
-### Toggle repository rules
-
-Install these skills with the Skills CLI. Each command toggles its rule in the current repository's `AGENTS.md` and reports **enabled** or **disabled**. Use the same agent-specific invocation conventions as above.
-
-| Command | What happens when enabled |
+| Command | What it does |
 | --- | --- |
-| [`/rstack-sequence-diagram`](skills/rstack-sequence-diagram/SKILL.md) | Adds sequence diagrams to written specs and plans. |
-| [`/rstack-minimal-design-docs`](skills/rstack-minimal-design-docs/SKILL.md) | Keeps design documents minimal and allows small, settled changes to proceed without a spec or plan. |
-| [`/rstack-retrospective-memory`](skills/rstack-retrospective-memory/SKILL.md) | Adds short retrospectives to completed plans and uses relevant past retrospectives when planning. |
-
-
+| [`/rstack-modernize`](skills/rstack-modernize/SKILL.md) | Assesses an existing PR and updates its branch when it still fits. |
+| [`/rstack-pr-handoff`](skills/rstack-pr-handoff/SKILL.md) | Prepares a PR for your merge and reports its readiness. |
+| [`/rstack-sequence-diagram`](skills/rstack-sequence-diagram/SKILL.md) | Toggles sequence diagrams for specs and plans. |
+| [`/rstack-minimal-design-docs`](skills/rstack-minimal-design-docs/SKILL.md) | Toggles minimal design docs for small changes. |
+| [`/rstack-retrospective-memory`](skills/rstack-retrospective-memory/SKILL.md) | Toggles retrospectives for completed plans. |
 
 ## License
 
