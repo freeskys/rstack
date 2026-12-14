@@ -18,7 +18,7 @@ Reuse existing installations. Ask before changing repository instructions.
    on the audit shell and each Orca role host. If RTK is missing, show the official
    install option and ask before installing it.
 2. Install rstack-standardize-agent-behavior, rstack-changes-model,
-   rstack-sequence-diagram, rstack-minimal-design-docs, and
+   rstack-pr-handoff, rstack-sequence-diagram, rstack-minimal-design-docs, and
    rstack-retrospective-memory from https://github.com/freeskys/rstack with
    the Skills CLI. In orca mode, also install
    rstack-standardize-agent-behavior-with-orca.
@@ -79,7 +79,7 @@ Run these skill commands in Claude Code or Kilo Code after installing the skills
 | Command | What it does |
 | --- | --- |
 | [`/rstack-modernize`](skills/rstack-modernize/SKILL.md) | Assesses an existing PR and updates its branch when it still fits. |
-| [`/rstack-pr-handoff`](skills/rstack-pr-handoff/SKILL.md) | Prepares a PR for your merge and reports its readiness. |
+| [`/rstack-pr-handoff`](skills/rstack-pr-handoff/SKILL.md) | Implements an approved plan, gets independent review, and opens a PR for your merge. |
 | [`/rstack-sequence-diagram`](skills/rstack-sequence-diagram/SKILL.md) | Toggles sequence diagrams for specs and plans. |
 | [`/rstack-minimal-design-docs`](skills/rstack-minimal-design-docs/SKILL.md) | Toggles minimal design docs for small changes. |
 | [`/rstack-retrospective-memory`](skills/rstack-retrospective-memory/SKILL.md) | Toggles retrospectives for completed plans. |
