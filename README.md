@@ -48,26 +48,13 @@ One skill: `--skill rstack-changes-model` or `--skill rstack-standardize-agent-b
 
 ## Standardize agent behavior
 
-Open the repo and run the audit.
+Run these skill commands in Claude Code or Kilo Code after installing the skills. In Pi, use `/skill:<name>` instead; in Codex, OpenCode, Antigravity, or Grok Build, ask the agent to use the skill by name.
 
-- **Base** checks Superpowers, readable global settings, and repository conventions. [Base skill](skills/rstack-standardize-agent-behavior/SKILL.md). Run `/rstack-standardize-agent-behavior` in Claude Code or Kilo Code, `/skill:rstack-standardize-agent-behavior` in Pi, or ask for the base skill in Codex, OpenCode, Antigravity, or Grok Build.
-- **Orca** checks that Orca owns multi-task plans, the workflow sections, and the installed Orca skills. Its preflight reports installed skills, the offline audit, and live runtime readiness separately. Launch options are checked before the first dispatch. [Orca skill](skills/rstack-standardize-agent-behavior-with-orca/SKILL.md). Run `/rstack-standardize-agent-behavior-with-orca` in Claude Code or Kilo Code, `/skill:rstack-standardize-agent-behavior-with-orca` in Pi, or ask for the Orca skill in the other agents.
-- **Change models** can set up, add, or change the harness, model, or effort for one role. Run `/rstack-changes-model` in Claude Code, Kilo Code, or Grok Build, `/skill:rstack-changes-model` in Pi, or ask for `rstack-changes-model` in Codex, OpenCode, or Antigravity. Naming Grok or Gemini 4 Neon, Carbon, Hydrogen, or Argon does the same. Change only the roles you name. The first question is which roles change. Cancel is exclusive and leaves `AGENTS.md` untouched.
-
-  ![Which roles should change. Planning, Execution, and Review can be selected together. Cancel leaves AGENTS.md untouched.](docs/images/change-models-roles.png)
-- **One agent:** `--agent <id> --global-only` with `claude-code`, `codex`, `opencode`, `antigravity`, `pi`, or `kilo`. Grok Build has no `--agent` id. No `--agent` checks the whole machine. Run it on each host the workflow names.
-
-Orca is required for plans with two or more tasks. Plan, Execute, and Review can each use a different harness and model. Install `orca-cli` and `orchestration` for the agents filling those roles. Save role overrides in `## Workflow models` in `AGENTS.md`. Before dispatch, confirm that the launch check accepts each override. Session-only choices are not saved. See [model selection](skills/rstack-changes-model/SKILL.md) for role defaults, supported models, and launch requirements.
-
-The Orca preflight reports installed skills, the offline audit, and live runtime readiness separately. It starts no worker. Passing the audit or installing skill stubs does not establish that the runtime is ready. See the [Orca skill](skills/rstack-standardize-agent-behavior-with-orca/SKILL.md) for preflight and dispatch procedures.
-
-Checks and repository rules:
-
-- Claude Code and Codex checks cover skill routing, Superpowers, Ponytail, and Orca configuration when enabled. Other harnesses need a direct skill discovery check. These checks do not require using Claude Code or Codex.
-- Keep Claude Code's `_gstack-command`, `office-hours`, `autoplan`, and `gstack-ship` disabled. Invoke `plan-eng-review`, `plan-ceo-review`, and `review` only when needed.
-- `rtk` must be on `PATH` for global audits. Use `rtk bypass <command>` when exact command output is needed. Claude Code and Codex checks also require Ponytail when those agents are installed.
-- Follow the repository's stage owners. Otherwise use brainstorming and writing-plans for features, executing-plans for one-task plans, systematic-debugging for bugs, test-driven-development for new code, and the review and verification skills before finishing. Ponytail keeps changes small. Use CodeGraph when the repo is indexed.
-- `AGENTS.md` holds the shared instructions, including `Plans and Specs`. `CLAUDE.md` is required and starts with `@AGENTS.md`. `GEMINI.md` and `QWEN.md` do the same when present. Pointer files stay within 20 lines. `.cursorrules`, when present, points at `AGENTS.md` and stays within five lines. One of `.agents/skills/` or `.claude/skills/` holds the skill copies. The other links to those copies, and that link directory may be gitignored so each machine can create it. The audit warns when the copies themselves are gitignored, and on a duplicate workflow skill, `caveman`, or `cavecrew`. Each plan and spec needs one status line under the title: `NOT IMPLEMENTED`, `IN PROGRESS`, or `IMPLEMENTED`.
+| Command | What happens |
+| --- | --- |
+| [`/rstack-standardize-agent-behavior`](skills/rstack-standardize-agent-behavior/SKILL.md) | Audits the agent setup and repository conventions, and reports what needs attention. |
+| [`/rstack-standardize-agent-behavior-with-orca`](skills/rstack-standardize-agent-behavior-with-orca/SKILL.md) | Audits the base setup and Orca workflow, including runtime readiness for coordinating multi-task plans. |
+| [`/rstack-changes-model`](skills/rstack-changes-model/SKILL.md) | Lets you set up or change the harness, model, and effort for planning, execution, and review. |
 
 ## Optional workflow skills and rules
 

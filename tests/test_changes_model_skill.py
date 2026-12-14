@@ -25,8 +25,8 @@ class ChangesModelSkillTest(unittest.TestCase):
     def test_readme_installs_and_triggers_model_setup_from_grok(self):
         self.assertIn("--agent claude-code codex opencode antigravity pi kilo grok", README)
         section = README.split("## Standardize agent behavior", 1)[1].split("## ", 1)[0]
-        self.assertIn("set up, add, or change", section)
-        self.assertIn("Grok Build", section)
+        self.assertIn("skills/rstack-changes-model/SKILL.md", section)
+        self.assertIn("planning, execution, and review", section)
         self.assertIn("/rstack-changes-model", section)
         self.assertNotIn("## Choose models for each role", README)
 
@@ -44,8 +44,6 @@ class ChangesModelSkillTest(unittest.TestCase):
 
     def test_preflight_launch_and_review_stay_distinct(self):
         self.assertIn("live runtime readiness separately", README)
-        self.assertIn("does not show that the Orca runtime is ready", README)
-        self.assertIn("Before the first dispatch", README)
         self.assertIn("defaults come from `rstack-changes-model`", ORCA)
         self.assertNotIn("tier table", ORCA + README)
         self.assertIn("does not check that any model can launch", ORCA)
@@ -77,9 +75,7 @@ class ChangesModelSkillTest(unittest.TestCase):
         self.assertIn("does not block the choice", SKILL)
         self.assertIn("matches what `Follow Execution` resolves to", SKILL)
         self.assertIn("R-workflow-models", BASE)
-        self.assertIn("R-workflow-models", README)
         self.assertIn("The default effort is `medium`", SKILL)
-        self.assertIn("all at `medium`", README)
         self.assertIn("| Harness | Plan tier | Execute tier | Effort |", SKILL)
         for row in ("| Claude Code | `claude-opus-5-5` | `claude-sonnet-5-5` | `medium` |",
                     "| Codex | `gpt-6.2-sol` | `gpt-6-luna` | `medium` |",
