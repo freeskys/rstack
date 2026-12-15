@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = (ROOT / 'skills/rstack-standardize-agent-behavior/SKILL.md').read_text()
 HANDOFF = (ROOT / 'skills/rstack-pr-handoff/SKILL.md').read_text()
 MODEL = (ROOT / 'skills/rstack-changes-model/SKILL.md').read_text()
+ORCA = (ROOT / 'skills/rstack-standardize-agent-behavior-with-orca/SKILL.md').read_text()
 
 
 class OptionalWorkflowTest(unittest.TestCase):
@@ -33,6 +34,12 @@ class OptionalWorkflowTest(unittest.TestCase):
         self.assertIn('static audit', BASE)
         self.assertIn('skill discovery', BASE)
         self.assertIn('end-to-end', BASE)
+
+    def test_worker_brief_gives_scratch_fixtures_an_owner_and_a_clean_removal(self):
+        section = ORCA.split('## Brief workers and verify handoffs', 1)[1].split('\n## ', 1)[0]
+        for term in ('Scratch fixtures', 'unique name', 'created itself', 'outside the checkout',
+                     'removed, retained', 'command guard', 'only a person can answer'):
+            self.assertIn(term, section)
 
 
 if __name__ == '__main__':
