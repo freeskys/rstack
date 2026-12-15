@@ -63,6 +63,10 @@ After each `worker-start`, compare `launch.requested` with `launch.effective` in
 
 If Orca reports a hook approval prompt, identify the blocked task and where the user can resolve it. Include the hook changes if the harness shows them. Follow Orca's receipt for the existing dispatch. Once the prompt is resolved, confirm that Orca delivered the brief before treating the worker as started. If the start expires, follow the documented recovery for that dispatch.
 
+## Check the split before starting a Run
+
+Before `run-create`, read the plan's task dependencies. When the tasks form a single chain and only the last one delivers something a user or caller can use, each extra task adds an executor run and a review run with nothing to run in parallel. Tell the user and offer to merge them into one task, run inline with one review. Follow their choice.
+
 ## Brief workers and verify handoffs
 
 Apply the base skill's fresh-context briefing to new workers. Include the approved spec and task references, exact starting commit, allowed paths, acceptance criteria, verification commands, and the worktree or ref containing prerequisites. When the target checkout already has changes, record overlapping paths and preserve those edits during integration. Use the original Dispatch for follow-ups when the workflow calls for it and send the finding and current evidence.
