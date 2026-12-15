@@ -21,7 +21,7 @@ Reuse existing installations. Ask before changing repository instructions.
    rstack-pr-handoff, rstack-sequence-diagram, rstack-minimal-design-docs, and
    rstack-retrospective-memory from https://github.com/freeskys/rstack with
    the Skills CLI. In orca mode, also install
-   rstack-standardize-agent-behavior-with-orca.
+   rstack-standardize-agent-behavior-with-orca, and rstack-sandbox when sbx is installed.
 3. Install Superpowers from https://github.com/obra/superpowers and core Ponytail from
    https://github.com/DietrichGebert/ponytail, using each agent's installer or the Skills CLI.
 4. In orca mode, install orca-cli and orchestration from https://github.com/stablyai/orca.
@@ -89,12 +89,17 @@ Use mechanisms your environment actually supports. If approval cannot be verifie
 
 Audit reports distinguish static checks from live discovery, launch compatibility, and end-to-end execution. [PR handoff](skills/rstack-pr-handoff/SKILL.md#verify-and-follow-through) explains the race between checking the reviewed commit and marking a PR ready.
 
+## Docker sandboxes
+
+[`rstack-sandbox`](skills/rstack-sandbox/SKILL.md) is optional and works with or without Orca. `tools/detect-sbx.sh` reports whether `sbx` is ready (`sbx=ready`, `sbx=unusable <reason>`, or `sbx=absent`). When it is, work that can run in a sandbox does, on a private `--clone` of the repository. Commits come back by `git fetch`, and the destructive command guard stays on for everything outside a sandbox. It covers local sandboxes only; see [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/).
+
 ## Optional workflow skills and rules
 
 | Claude Code / Kilo Code | Codex | What it does |
 | --- | --- | --- |
 | [`/rstack-modernize`](skills/rstack-modernize/SKILL.md) | `$rstack-modernize` | Assesses an existing PR and updates its branch when it still fits. |
 | [`/rstack-pr-handoff`](skills/rstack-pr-handoff/SKILL.md) | `$rstack-pr-handoff` | Implements an approved plan, gets independent review, and opens a PR for your merge. |
+| [`/rstack-sandbox`](skills/rstack-sandbox/SKILL.md) | `$rstack-sandbox` | Runs agent work, with or without Orca, in a Docker sandbox, and keeps the destructive command guard on outside one. |
 | [`/rstack-sequence-diagram`](skills/rstack-sequence-diagram/SKILL.md) | `$rstack-sequence-diagram` | Toggles sequence diagrams for specs and plans. |
 | [`/rstack-minimal-design-docs`](skills/rstack-minimal-design-docs/SKILL.md) | `$rstack-minimal-design-docs` | Toggles minimal design docs for small changes. |
 | [`/rstack-retrospective-memory`](skills/rstack-retrospective-memory/SKILL.md) | `$rstack-retrospective-memory` | Toggles retrospectives for completed plans. |

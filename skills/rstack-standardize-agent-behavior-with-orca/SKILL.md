@@ -63,6 +63,10 @@ After each `worker-start`, compare `launch.requested` with `launch.effective` in
 
 If Orca reports a hook approval prompt, identify the blocked task and where the user can resolve it. Include the hook changes if the harness shows them. Follow Orca's receipt for the existing dispatch. Once the prompt is resolved, confirm that Orca delivered the brief before treating the worker as started. If the start expires, follow the documented recovery for that dispatch.
 
+## Run workers in a Docker sandbox when `sbx` is installed
+
+Before the first `worker-start`, check `command -v sbx`. When it exists and `rstack-sandbox` is installed, follow that skill for the sandbox setup, the Git handoff and the destructive command guard. Otherwise run workers on the host with the guard on; if only the skill is missing, tell the user it is available from rstack. The guard stays on for the coordinator and for every worker outside a sandbox.
+
 ## Check the split before starting a Run
 
 Before `run-create`, read the plan's task dependencies. When the tasks form a single chain and only the last one delivers something a user or caller can use, each extra task adds an executor run and a review run with nothing to run in parallel. Tell the user and offer to merge them into one task, run inline with one review. Follow their choice.

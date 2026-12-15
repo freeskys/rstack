@@ -84,7 +84,7 @@ For each role launched through Orca, check the saved combination as a whole. The
 | Harness | Listed by `ORCA agent installed --environment <target> --json` for the execution host |
 | Model | Listed by `ORCA agent models --agent <id> --environment <target> --json` there, and `ORCA orchestration worker-start --help` accepts `--model` for that agent |
 | Effort | That help accepts `--effort` for the agent, and the model supports the level. `--effort` also requires `--model` |
-| Execution host | The one that will run the worker. Add `--worktree <selector>` to both catalog commands for an existing workspace |
+| Execution host | The one that will run the worker. A Docker sandbox (see `rstack-sandbox`) is its own host and needs its own check, since each sandbox holds one harness. Add `--worktree <selector>` to both catalog commands for an existing workspace |
 | Launch preferences | `result.runtime.capabilities` from `ORCA status --environment <target> --json` lists `orchestration.worker-launch-preferences.v1` on the Run home and on any paired execution server. Without it, Orca 1.4.294 refuses `--model` and `--effort` with `incompatible_runtime`. If a release's help and status cannot confirm this, report the override as unverified. This is a launch check, separate from live readiness |
 | Worktree mode | The mode the workflow will launch with, `new-child` by default |
 
