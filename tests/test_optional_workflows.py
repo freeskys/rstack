@@ -49,6 +49,12 @@ class OptionalWorkflowTest(unittest.TestCase):
         for term in ('Unread follow-ups', 'Queued', 'held', '--retry-of', 'new Dispatch', 'do not wait'):
             self.assertIn(term, section)
 
+    def test_wakes_are_read_once_through_the_digest(self):
+        section = ORCA.split('## Close the review loop', 1)[1].split('\n## ', 1)[0]
+        for term in ('digest.py', 'one line per message', 'never run it a second time', 'check paths'):
+            self.assertIn(term, section)
+        self.assertTrue((ROOT / 'skills/rstack-standardize-agent-behavior-with-orca/scripts/digest.py').exists())
+
     def test_orca_skill_gates_sandbox_use_and_keeps_guard_on_outside(self):
         section = ORCA.split('## Run workers in a Docker sandbox', 1)[1].split('\n## ', 1)[0]
         for term in ('command -v sbx', 'rstack-sandbox', 'guard on', 'stays on'):
