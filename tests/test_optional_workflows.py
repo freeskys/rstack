@@ -44,6 +44,11 @@ class OptionalWorkflowTest(unittest.TestCase):
                      'removed, retained', 'command guard', 'only a person can answer'):
             self.assertIn(term, section)
 
+    def test_unread_follow_up_is_relaunched_instead_of_waited_on(self):
+        section = ORCA.split('## Brief workers and verify handoffs', 1)[1].split('\n## ', 1)[0]
+        for term in ('Unread follow-ups', 'Queued', 'held', '--retry-of', 'new Dispatch', 'do not wait'):
+            self.assertIn(term, section)
+
     def test_orca_skill_gates_sandbox_use_and_keeps_guard_on_outside(self):
         section = ORCA.split('## Run workers in a Docker sandbox', 1)[1].split('\n## ', 1)[0]
         for term in ('command -v sbx', 'rstack-sandbox', 'guard on', 'stays on'):
