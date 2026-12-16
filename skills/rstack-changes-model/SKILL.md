@@ -75,18 +75,21 @@ For direct launches use the native catalogs above.
 
 ### Orca launch check
 
-Keep a workflow-pinned Orca executable. Otherwise use `ORCA_CLI_COMMAND`, then `orca-dev` in a dev checkout (`ORCA_DEV_REPO_ROOT`), then `orca-ide` on Linux outside an Orca terminal, then `orca`. If it cannot run, report the error and do not try another. `ORCA` below stands for that executable. These read-only checks need neither Orca guide. Load `ORCA skills get orchestration` and `ORCA skills get orca-cli` only before the first `worker-start`, once per session. Require a ready, reachable runtime from `ORCA status --environment <target> --json`. Add the same `--environment <target>` to both catalog commands: `local` for this machine, or a paired server's `<id>`. To start a worker on that server, the Run home uses `worker-start --on <id>` instead, where `--worktree current` is invalid.
+Check the saved combinations with one command, naming every role launched through Orca. These checks are read-only, start no worker, and need neither Orca guide. The script runs them, so do not run the Orca status, agent, or help commands yourself. Load `ORCA skills get orchestration` and `ORCA skills get orca-cli` only before the first `worker-start`, once per session.
 
-For each role launched through Orca, check the saved combination as a whole. These checks are read-only and start no worker. Read `ORCA orchestration worker-start --help` once per execution host and session, and reuse it for every role.
+```bash
+python3 "<directory-of-this-skill>/scripts/catalog.py" --check execution=claude:claude-sonnet-5-5:medium review=codex:gpt-6.2-sol:medium
+```
 
-| Input | Check |
-| --- | --- |
-| Harness | Listed by `ORCA agent installed --environment <target> --json` for the execution host |
-| Model | Listed by `ORCA agent models --agent <id> --environment <target> --json` there, and `ORCA orchestration worker-start --help` accepts `--model` for that agent |
-| Effort | That help accepts `--effort` for the agent, and the model supports the level. `--effort` also requires `--model` |
-| Execution host | The one that will run the worker. A Docker sandbox (see `rstack-sandbox`) is its own host and needs its own check, since each sandbox holds one harness. Add `--worktree <selector>` to both catalog commands for an existing workspace |
-| Launch preferences | `result.runtime.capabilities` from `ORCA status --environment <target> --json` lists `orchestration.worker-launch-preferences.v1` on the Run home and on any paired execution server. Without it, Orca 1.4.294 refuses `--model` and `--effort` with `incompatible_runtime`. If a release's help and status cannot confirm this, report the override as unverified. This is a launch check, separate from live readiness |
-| Worktree mode | The mode the workflow will launch with, `new-child` by default |
+Write a role as `role=agent:model:effort`, with effort `default` to omit the override, or `role=agent` when it has no model override. Add:
+
+- `--orca <executable>` for a workflow-pinned executable. Otherwise the script takes `ORCA_CLI_COMMAND`, then `orca-dev` in a dev checkout (`ORCA_DEV_REPO_ROOT`), then `orca-ide` on Linux outside an Orca terminal, then `orca`.
+- `--environment <id>` for a paired server, once per execution host; the default is `local`. To start a worker there, the Run home uses `worker-start --on <id>` instead, where `--worktree current` is invalid.
+- `--worktree <selector>` for an existing workspace, and `--worktree-mode <mode>` when the workflow does not launch with `new-child`.
+
+A Docker sandbox (see `rstack-sandbox`) is its own execution host and needs its own check, since each sandbox holds one harness.
+
+The output names the executable to use as `ORCA` in later commands, and gives each role a verdict. `ok` means the harness is installed, the model is listed with that effort, `worker-start` accepts the override, and `orchestration.worker-launch-preferences.v1` is present on the Run home and the execution host. `fail` and `unverified` list their problems. Run the script with no roles after `--check` to read only the runtime state. If the executable cannot run, report its error and do not try another.
 
 A catalog entry alone, from Orca or the standalone CLI, does not show that the launch works. [Orca orchestration](https://orca.dev/docs/cli/orchestration)
 

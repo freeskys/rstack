@@ -31,14 +31,7 @@ Use the base skill's model-switch handoff in the replacement brief. Record the R
 
 ## Resolve the Orca CLI
 
-Keep an executable the active workflow already pins, such as `"$ORCA_CLI_BIN_DIR/orca"`. Otherwise choose one in this order and reuse it for every Orca command ([Orca CLI skills](https://orca.dev/docs/cli/skills)):
-
-1. The value of `ORCA_CLI_COMMAND`, when set.
-2. `orca-dev`, in a dev checkout whose session exposes `ORCA_DEV_REPO_ROOT`.
-3. `orca-ide`, on Linux outside an Orca-managed terminal. Bare `orca` there is normally the GNOME screen reader.
-4. Otherwise `orca`.
-
-If that executable cannot run, report its exact error and do not try another. The preflight and launch checks are read-only and need neither Orca guide. Load the version-matched guides, `skills get orchestration` and `skills get orca-cli`, once per session before the first `worker-start`, and reuse them. In the commands below, `ORCA` stands for the resolved executable.
+Keep an executable the active workflow already pins, such as `"$ORCA_CLI_BIN_DIR/orca"`. Otherwise the launch check script in `rstack-changes-model` resolves one and prints it: run `catalog.py --check` with no roles, adding `--orca <executable>` for a pinned one ([Orca CLI skills](https://orca.dev/docs/cli/skills)). Reuse that executable for every Orca command, and if it cannot run, report its exact error and do not try another. The preflight and launch checks are read-only and need neither Orca guide. Load the version-matched guides, `skills get orchestration` and `skills get orca-cli`, once per session before the first `worker-start`, and reuse them. In the commands below, `ORCA` stands for the resolved executable.
 
 ## Preflight paired Orca setup
 
@@ -48,10 +41,10 @@ The preflight is read-only: do not start workers, create worktrees, install anyt
 | --- | --- |
 | Installed skills | The agent discovers the `orca-cli` and `orchestration` stubs |
 | Static audit | The validator's output. It runs offline and needs no Orca executable |
-| Live runtime | `ORCA status --environment <target> --json` for the intended runtime reports `result.runtime.reachable: true` and `result.runtime.state: "ready"` |
+| Live runtime | `catalog.py --check --environment <target>` for the intended runtime reports `"runtime":"ready"` |
 | Hook readiness | Check approval status for the intended harness and workspace if it is exposed. Otherwise report it as unverified. |
 
-Pin every status and catalog read: `<target>` is `local` for this machine, so `ORCA_ENVIRONMENT` or a pairing code cannot redirect it, or the paired server's `<id>`. Check each machine a role will run on.
+Pin every check: `<target>` is `local` for this machine, so `ORCA_ENVIRONMENT` or a pairing code cannot redirect it, or the paired server's `<id>`. Check each machine a role will run on.
 
 Reading and starting use different flags. A local start takes `--environment local`. A worker on a paired server is started from the Run home with `worker-start --on <id>`, not `--environment <id>`, and `--worktree current` is invalid there: use `new-child` or `new-top-level` with `--repo`, or an exact selector for an existing workspace on that server. If status fails or targets a different runtime, report live readiness as not verified.
 

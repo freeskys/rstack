@@ -54,62 +54,9 @@ Report the repository, the pass/fail/warning counts, and each finding with its f
 
 When a check finds drift, explain the smallest proposed edit and request approval for it. Apply only the edits the user approves, then rerun the same check. A request to run the validator authorizes the audit only. For an untagged plan or spec, verify implementation in the repository before proposing a status.
 
-## Opt-in sequence diagram rule
+## Opt-in repository rules
 
-Offer this optional addition to the repository's `AGENTS.md` when its `Plans and Specs` guidance does not already include it. Show the proposed text and ask for approval before editing. Insert it under the existing heading whose title begins `Plans and Specs` (including a qualified title such as `## Plans and Specs — Status Tags`), or create `## Plans and Specs` if no such heading exists. If a standalone marker is already present, skip adding the rule again.
-
-````markdown
-<!-- rstack:superpowers-sequence-diagrams -->
-For every written spec and plan, include a `## Sequence diagram` section. During `brainstorming`, show relevant runtime interactions before presenting the spec for approval. During `writing-plans`, show execution dependencies or handoffs before plan self-review. Orca plans derive handoffs from each task's `Consumes` and `Produces` interfaces and include applicable review gates. Use a fenced `mermaid` block that starts with `sequenceDiagram`. When a sequence would add no information, keep the section and add a specific one-line `Omitted: <reason>` beneath it. For example, use `Omitted: Documentation-only change with no runtime interactions.` or `Omitted: Single-task plan with no dependencies or handoffs.` The diagram is part of the Markdown document and requires no extra skill or renderer.
-````
-
-Example spec
-
-```mermaid
-sequenceDiagram
-    participant Client
-    participant API
-    participant Store
-    Client->>API: request
-    API->>Store: read
-    Store-->>API: result
-    API-->>Client: response
-```
-
-Example Orca plan
-
-```mermaid
-sequenceDiagram
-    participant A as Task A
-    participant Review as Review gate
-    participant B as Task B
-    A->>Review: produces interface A
-    Review->>B: approved handoff
-```
-
-The rule is opt-in and applies only after the user approves adding it to the repository instructions. It preserves the existing choice of when to write a document and the approval handoffs owned by `brainstorming` and `writing-plans`.
-
-## Opt-in minimal design doc rule
-
-Offer this optional addition the same way as the sequence diagram rule: under the `Plans and Specs` heading, after showing the text and getting approval, and skipped when the marker is already present.
-
-````markdown
-<!-- rstack:superpowers-minimal-design-docs -->
-During `brainstorming`, a small change that the conversation fully settled gets no spec and no plan: once the user approves the design in the conversation, build it directly with the usual tests, verification, and review. Any other spec contains only a status line, `## Goal` (what and why), `## Approaches` (the chosen one, plus one line for each rejected one), and `## Design`. Add other sections only when the work needs them.
-````
-
-Opted-in repos get `R-design-doc` warnings on new or modified specs that lack one of the three sections. Brainstorming still lays out the approaches and asks for approval before anything is built. With both rules, a spec that is written also needs `## Sequence diagram`.
-
-## Opt-in retrospective memory rule
-
-Offer this optional addition the same way as the sequence diagram rule: under the `Plans and Specs` heading, after showing the text and getting approval, and skipped when the marker is already present.
-
-````markdown
-<!-- rstack:superpowers-retrospectives -->
-When a plan's Status becomes IMPLEMENTED, append `## Retrospective` to the plan: what worked, what didn't work (required; write "Nothing notable" only if true), and gotchas, in under 150 words. Record facts about the system only; personal preferences and local-machine quirks belong in your own harness memory. Never include secrets, tokens, or customer data. In Orca, the coordinator writes it once, after every task passes review. Before writing a new plan, search `docs/superpowers/plans/` for `## Retrospective` sections whose plan's `Files:` touch the same service or folder first, then folders that changed together with it in past plans, then shared folders such as `libs/` or `infra/`. Read at most three, and none if none match. Note each one's date; older advice may be stale.
-````
-
-Opted-in repos get `R-retrospective` warnings on new or modified plans marked IMPLEMENTED that lack `## Retrospective`. The check looks for the heading only; read the first few retrospectives yourself to judge their quality. Recall needs no tool: the agent searches the plans itself.
+The repository can opt into three rules in `AGENTS.md`: sequence diagrams, minimal design docs, and retrospective memory. After an audit that ran repository checks, offer each rule whose marker is missing: `<!-- rstack:superpowers-sequence-diagrams -->`, `<!-- rstack:superpowers-minimal-design-docs -->`, `<!-- rstack:superpowers-retrospectives -->`. Before offering or adding one, or explaining an `R-sequence-diagram`, `R-design-doc`, or `R-retrospective` warning, read [references/opt-in-rules.md](references/opt-in-rules.md) for the exact text and how to add it.
 
 ## Define and report verification
 
@@ -129,18 +76,4 @@ Have the replacement confirm it can access the recorded checkout and reconcile t
 
 ## Install missing workflow skills
 
-Use these installation and verification steps for all six supported agents. Check the affected agent's plugin or skill list when available. A session's list only confirms availability for that agent. If you cannot inspect that list, report session discovery as unverified and offer installation if the user confirms the dependency is missing. A global audit requires `rtk` on `PATH` and a Ponytail plugin or global skill file for each Claude Code or Codex installation in scope. Repository-only audits skip these checks.
-
-Offer to enable, repair, or install each missing prerequisite the selected workflow or repository requires, including RTK, Ponytail, and any required skills surfaced by the active agent. Resolve each item for the affected agent only. Use the repository's canonical source for repo-specific skills and agents. For example, offer `gen-test` or `security-reviewer` when the repository explicitly requires them and they are unavailable. If the source is unclear, ask the user to identify it.
-
-| Finding | Proposed remedy |
-|---|---|
-| `G-claude-superpowers` or `G-codex-superpowers` | Use the agent's plugin manager. Enable the approved existing Superpowers installation if it is disabled. Install a single upstream Superpowers plugin if none is installed. If several are enabled, propose which one to keep based on the user's routing and existing provider choice. |
-| `G-rtk` | Check the active agent's shell with `rtk --version` and `rtk gain`. If RTK is missing, offer the official install and the supported integration for that agent. [RTK installation](https://www.rtk-ai.app/docs/getting-started/installation/) · [Agent integrations](https://www.rtk-ai.app/docs/getting-started/supported-agents/) |
-| `G-ponytail` | Check for the core `ponytail` skill in the affected agent. If unavailable, offer to enable an existing copy or install it through the upstream method for that agent. [Ponytail installation](https://github.com/DietrichGebert/ponytail#install) |
-| `R-workflow-models` | Replace the outdated `## Workflow models` intro with the one `rstack-changes-model` writes, keeping every row. For a Review row on the same vendor as Execution, check whether the active workflow requires different vendors. Preserve an explicitly authorized same-vendor choice when permitted; otherwise explain the rule and offer `rstack-changes-model` to select a compliant pair. |
-| Repository skill is missing or mislinked | Restore the tracked copy from the repository or its maintainer-approved source. Keep that copy in either `.agents/skills/` or `.claude/skills/`, and link the other entry to it. A gitignored directory is only for those per-machine links. `gen-test` applies where the repository uses it. |
-
-For a new Superpowers installation, **Claude Code** uses `/plugin install superpowers@claude-plugins-official` from the official marketplace. **Codex** uses Plugins in the app or `/plugins` in the CLI. For **OpenCode, Antigravity, Pi, and Kilo Code**, check the upstream instructions for the affected agent and offer a supported installation if available. [Superpowers installation](https://github.com/obra/superpowers#installation)
-
-Before asking, list every proposed fix with its dependency name, source, target agent, and installation scope. Ask once which fixes to apply, in one multi-select question when the host has one. A selection runs no install, audit, or version check. After the answer, apply the approved set, then rerun the same audit once. Confirm discovery in a fresh agent session when possible. If an installer requires the user's interaction, give the exact menu or command and report that installation is pending.
+A global audit requires `rtk` on `PATH` and a Ponytail plugin or global skill file for each Claude Code or Codex installation in scope; repository-only audits skip both. When a check reports a finding, or a required tool or skill is missing, read [references/install.md](references/install.md) before proposing or applying a fix.

@@ -2,15 +2,21 @@
 """List every workflow harness and its models, reusing a local cache.
 
 Usage: python3 catalog.py [--cache PATH] [--refresh] [--ttl SECONDS] [--defaults]
+       python3 catalog.py --check [ROLE=AGENT[:MODEL:EFFORT] ...] [--environment TARGET]
+           [--worktree SELECTOR] [--worktree-mode MODE] [--orca EXECUTABLE]
 Prints one compact JSON snapshot. A later run skips catalog commands whose executable
 path and mtime are unchanged and whose cached entry is younger than the TTL.
 --defaults prints only the role defaults and tiers read from SKILL.md, querying nothing.
+--check runs the read-only Orca launch check and prints one verdict per role (ok, fail or
+unverified), uncached. It exits 1 unless the runtime is ready and every role is ok.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +30,7 @@ DEFAULT_TTL_SECONDS = 24 * 60 * 60
 SKIP_LINE_PREFIXES = ("available", "default model", "you are", "usage", "models:")
 SKILL = Path(__file__).resolve().parents[1] / "SKILL.md"
 ROLE_EFFORT = "medium"  # every role's effort; efforts are printed only for models without it
+LAUNCH_CAPABILITY = "orchestration.worker-launch-preferences.v1"
 
 
 @dataclass(frozen=True)
@@ -452,17 +459,162 @@ def without_or_with(entries: dict, key: str, stored: dict | None) -> dict:
     return updated
 
 
+def resolve_orca_cli() -> str:
+    """The order in SKILL.md's Orca launch check. A choice that cannot run is not replaced."""
+    if os.environ.get("ORCA_CLI_COMMAND"):
+        return os.environ["ORCA_CLI_COMMAND"]
+    if os.environ.get("ORCA_DEV_REPO_ROOT"):
+        return "orca-dev"
+    if sys.platform.startswith("linux") and not os.environ.get("ORCA_TERMINAL_HANDLE"):
+        return "orca-ide"
+    return "orca"
+
+
+def orca_result(argv: list[str]) -> tuple[dict, str | None]:
+    """The `result` of one `--json` Orca command, or why there is none."""
+    try:
+        completed = run_command([*argv, "--json"])
+        payload = json.loads(completed.stdout)
+    except subprocess.TimeoutExpired:
+        return {}, "timed out"
+    except OSError as error:
+        return {}, str(error)
+    except json.JSONDecodeError:
+        return {}, command_error(completed) or "unreadable output"
+    if payload.get("ok") is False:
+        return {}, (payload.get("error") or {}).get("message") or "command failed"
+    return payload.get("result", payload), None
+
+
+def model_flag_help(executable: str) -> str:
+    """The sentences naming the agents that accept --model, or "" when the help cannot say."""
+    try:
+        completed = run_command([executable, "orchestration", "worker-start", "--help"])
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    line = next((line for line in completed.stdout.splitlines() if "--model supports" in line), "")
+    return line.split("Other agents", 1)[0]
+
+
+def judge_role(agent: str, model: str | None, effort: str, installed: dict, models: tuple,
+               flag_help: str, capability: str, worktree_mode: str) -> tuple[str, list[str]]:
+    listing, listing_error = installed
+    if listing_error:
+        return "unverified", [f"installed agents: {listing_error}"]
+    if agent not in listing:
+        return "fail", [f"{agent} is not installed on this host"]
+    if model is None:
+        return ("ok", []) if effort == "default" else ("fail", ["--effort requires --model"])
+    failed, unknown = [], []
+    if capability != "ok":
+        (failed if capability.startswith("missing") else unknown).append(f"{LAUNCH_CAPABILITY} is {capability}")
+    result, error = models
+    option = next((item for item in result.get("models") or [] if item.get("id") == model), None)
+    if error:
+        unknown.append(f"model list: {error}")
+    elif option is None:
+        failed.append("model is not listed")
+    elif effort != "default" and agent != "opencode":
+        efforts = [level.get("value") for level in option.get("efforts") or []]
+        if not efforts:
+            unknown.append("the model lists no efforts")
+        elif effort not in efforts:
+            failed.append(f"model does not support effort {effort}")
+    if not flag_help:
+        unknown.append("worker-start help does not say which agents accept --model")
+    elif not any(re.search(rf"\b{re.escape(name)}\b", flag_help, re.I) for name in (agent, listing[agent])):
+        failed.append(f"worker-start does not accept --model for {agent}")
+    if effort != "default" and agent != "opencode" and flag_help:
+        if "--effort" not in flag_help:
+            unknown.append("worker-start help does not say that it accepts --effort")
+        elif agent == "dsh":
+            unknown.append("worker-start takes --effort for dsh in Chat mode only")
+    if agent == "opencode":
+        if effort != "default":
+            failed.append("OpenCode accepts no effort; save default")
+        if worktree_mode.startswith("new-"):
+            failed.append("OpenCode takes a model only in an existing worktree")
+        else:
+            unknown.append("confirm the execution host's OpenCode CLI version")
+    if failed:
+        return "fail", failed + unknown
+    return ("unverified", unknown) if unknown else ("ok", [])
+
+
+def parse_role(text: str) -> tuple[str, str, str | None, str]:
+    """ROLE=AGENT or ROLE=AGENT:MODEL:EFFORT; a model ID may itself hold colons."""
+    role, _, choice = text.partition("=")
+    agent, _, rest = choice.partition(":")
+    model, _, effort = rest.rpartition(":")
+    if not role or not agent or (rest and not (model and effort)):
+        raise ValueError(f"expected ROLE=AGENT or ROLE=AGENT:MODEL:EFFORT, got {text!r}")
+    return role, agent, model or None, effort or "default"
+
+
+def launch_check(executable: str, roles: list, environment: str, worktree: str | None, worktree_mode: str) -> dict:
+    def status(target: str) -> tuple[dict, str | None]:
+        result, error = orca_result([executable, "status", "--environment", target])
+        return result.get("runtime") or {}, error
+
+    runtime, error = status(environment)
+    ready = runtime.get("reachable") is True and runtime.get("state") == "ready"
+    report = {"orca": executable, "environment": environment,
+              "runtime": "ready" if ready else error or f"not ready: {runtime.get('state')}", "roles": []}
+    if not roles:
+        return report
+    capability = "ok"
+    hosts = {environment: (runtime, ready)}
+    if environment != "local":
+        home, error = status("local")  # the Run home
+        hosts["local"] = (home, not error and home.get("reachable") is True and home.get("state") == "ready")
+    unconfirmed = [host for host, (_found, up) in hosts.items() if not up]
+    missing = [host for host, (found, up) in hosts.items()
+               if up and LAUNCH_CAPABILITY not in (found.get("capabilities") or [])]
+    if missing:
+        capability = f"missing on {' and '.join(missing)}"
+    elif unconfirmed:
+        capability = f"unconfirmed on {' and '.join(unconfirmed)}"
+    report["launch_preferences"] = capability
+    if not ready:
+        report["roles"] = [{"role": role[0], "verdict": "unverified", "problems": ["runtime is not ready"]}
+                           for role in roles]
+        return report
+    scope = ["--environment", environment, *(["--worktree", worktree] if worktree else [])]
+    result, error = orca_result([executable, "agent", "installed", *scope])
+    installed = ({item["id"]: item.get("name") or item["id"] for item in result.get("agents") or []}, error)
+    wanted = sorted({agent for _role, agent, model, _effort in roles if model and agent in installed[0]})
+    listed = {agent: orca_result([executable, "agent", "models", "--agent", agent, *scope]) for agent in wanted}
+    flag_help = model_flag_help(executable) if wanted else ""
+    for role, agent, model, effort in roles:
+        verdict, problems = judge_role(agent, model, effort, installed, listed.get(agent, ({}, None)),
+                                       flag_help, capability, worktree_mode)
+        row = {"role": role, "agent": agent, "model": model, "effort": effort, "verdict": verdict}
+        report["roles"].append({**row, "problems": problems} if problems else row)
+    return report
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="List harnesses and models, using a local cache.")
     parser.add_argument("--cache", type=Path, default=default_cache_path())
     parser.add_argument("--refresh", action="store_true")
     parser.add_argument("--ttl", type=int, default=DEFAULT_TTL_SECONDS)
     parser.add_argument("--defaults", action="store_true", help="print only the defaults from SKILL.md")
+    parser.add_argument("--check", nargs="*", action="extend", type=parse_role, metavar="ROLE=AGENT[:MODEL:EFFORT]")
+    parser.add_argument("--environment", default="local")
+    parser.add_argument("--worktree")
+    parser.add_argument("--worktree-mode", default="new-child")
+    parser.add_argument("--orca", help="a workflow-pinned Orca executable")
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    if args.check is not None:
+        report = launch_check(args.orca or resolve_orca_cli(), args.check, args.environment,
+                              args.worktree, args.worktree_mode)
+        json.dump(report, sys.stdout, separators=(",", ":"))
+        sys.stdout.write("\n")
+        return int(report["runtime"] != "ready" or any(row["verdict"] != "ok" for row in report["roles"]))
     snapshot = {"defaults": read_defaults()} if args.defaults else build_snapshot(args.cache, args.refresh, args.ttl)
     json.dump(snapshot, sys.stdout, separators=(",", ":"))
     sys.stdout.write("\n")

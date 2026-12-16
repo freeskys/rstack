@@ -7,6 +7,8 @@ SKILL = (ROOT / "skills/rstack-changes-model/SKILL.md").read_text()
 README = (ROOT / "README.md").read_text()
 BASE = (ROOT / "skills/rstack-standardize-agent-behavior/SKILL.md").read_text()
 ORCA = (ROOT / "skills/rstack-standardize-agent-behavior-with-orca/SKILL.md").read_text()
+REFERENCES = ROOT / "skills/rstack-standardize-agent-behavior/references"
+INSTALL = (REFERENCES / "install.md").read_text()
 
 
 class ChangesModelSkillTest(unittest.TestCase):
@@ -53,7 +55,7 @@ class ChangesModelSkillTest(unittest.TestCase):
         for text in (SKILL, ORCA):
             self.assertIn("need neither Orca guide", text)
             self.assertIn("once per session", text)
-        self.assertIn("Read `ORCA orchestration worker-start --help` once per execution host", SKILL)
+        self.assertIn("catalog.py\" --check", SKILL)
         self.assertIn("catalog.py\" --defaults", SKILL)
         self.assertIn("catalog.py --defaults", BASE)
         self.assertIn("except OpenCode, which saves `default` because it accepts no effort", SKILL)
@@ -74,7 +76,7 @@ class ChangesModelSkillTest(unittest.TestCase):
         self.assertIn("Planning and Execution share a vendor", SKILL)
         self.assertIn("does not block the choice", SKILL)
         self.assertIn("matches what `Follow Execution` resolves to", SKILL)
-        self.assertIn("R-workflow-models", BASE)
+        self.assertIn("R-workflow-models", INSTALL)
         self.assertIn("The default effort is `medium`", SKILL)
         self.assertIn("| Harness | Plan tier | Execute tier | Effort |", SKILL)
         for row in ("| Claude Code | `claude-opus-5-5` | `claude-sonnet-5-5` | `medium` |",
@@ -96,10 +98,23 @@ class ChangesModelSkillTest(unittest.TestCase):
         self.assertIn("Change Review (existing:", SKILL)
         self.assertIn("Cancel", SKILL)
         self.assertIn("A selection runs no command", SKILL)
-        self.assertIn("Ask once which fixes to apply", BASE)
-        self.assertIn("A selection runs no install", BASE)
+        self.assertIn("Ask once which fixes to apply", INSTALL)
+        self.assertIn("A selection runs no install", INSTALL)
         self.assertIn("Do not re-check a role while the user is still choosing", ORCA)
         self.assertIn("one question for the whole set", ORCA)
+
+
+class BaseReferenceTest(unittest.TestCase):
+    def test_moved_text_is_linked_and_keeps_every_rule(self):
+        rules = (REFERENCES / "opt-in-rules.md").read_text()
+        for name in ("sequence-diagram", "minimal-design-docs", "retrospective-memory"):
+            toggle = (ROOT / f"skills/rstack-{name}/SKILL.md").read_text()
+            block = toggle.split("```markdown\n", 1)[1].split("\n```", 1)[0]
+            self.assertIn(block, rules)
+            self.assertIn(block.splitlines()[0], BASE)
+            self.assertNotIn(block.splitlines()[1], BASE)
+        for name in ("opt-in-rules.md", "install.md"):
+            self.assertIn(f"(references/{name})", BASE)
 
 
 if __name__ == "__main__":
