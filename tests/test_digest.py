@@ -90,5 +90,39 @@ class DigestTest(unittest.TestCase):
         self.assertEqual(len(out.splitlines()), 3)
 
 
+REST = """msg_rest_0e9fb0e10dbf2a6c5cfc7d85 escalation from term_b66f9c06 [HIGH]
+  Worker is waiting on a prompt
+  Worker term_b66f9c06 is stopped at a prompt that needs a person (approval or a question) while running task "Review" (task_f8a5).
+Last output:
+Run shell command
+ \u2502 cd /Users/mac/orca/workspaces/x/fusilier; S=/tmp/claude-501/-Users-x/scratchpad;
+ \u2502  N=$(cat $S/pgname); docker stop $N >/dev/null && docker rm -v $N >/dev/null
+ \u2502 Hook PreToolUse:Bash requires confirmation for this command:
+ \u2502 [careful] Destructive: deletes files outside this session's folder, or through a variable that may be empty.
+payload: taskId=task_f8a5 dispatchId=ctx_477d stopReason=needs-input
+"""
+DONE = """msg_done worker_done from term_1
+  Task 5 done: c6244836; add 2 allowlist lines
+  Committed Task 5 as c6244836c403d29fde04d29db12782cf7218569c and checks pass. You need to add allowlist lines for legacyCashTenant, and the image build fails. Unverified items are in the report.
+payload: taskId=task_ede4 dispatchId=ctx_f8aa outcome=succeeded
+"""
+
+
+def digest(text):
+    return subprocess.run([sys.executable, str(SCRIPT)], input=text, capture_output=True, text=True).stdout
+
+
+class RestAndActionTest(unittest.TestCase):
+    def test_rest_prompt_shows_the_command_it_waits_on(self):
+        out = digest(REST)
+        self.assertIn("PROMPT", out)
+        self.assertIn("docker rm -v $N", out)
+        self.assertIn("through a variable", out)
+
+    def test_worker_done_surfaces_the_coordinator_action(self):
+        out = digest(DONE)
+        self.assertIn("ACTION: You need to add allowlist lines for legacyCashTenant", out)
+
+
 if __name__ == "__main__":
     unittest.main()

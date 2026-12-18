@@ -56,3 +56,16 @@ When a plan's Status becomes IMPLEMENTED, append `## Retrospective` to the plan:
 ````
 
 Opted-in repos get `R-retrospective` warnings on new or modified plans marked IMPLEMENTED that lack `## Retrospective`. The check looks for the heading only; read the first few retrospectives yourself to judge their quality. Recall needs no tool: the agent searches the plans itself.
+
+## Orca worker rules
+
+The Orca audit (`--with-orca`) warns with `R-worker-rules` when `AGENTS.md` lacks this marker. Workers load `AGENTS.md` but never the coordinator's skill, so these rules reach them only from there. Offer the text the same way as the sequence diagram rule: after showing it and getting approval, under a `## Worker rules` heading, skipped when the marker is already present. Adjust the coordinator-only file list to the repository.
+
+````markdown
+<!-- rstack:orca-worker-rules -->
+When you are a dispatched Orca worker, these rules apply on top of your task.
+- Scratch resources: give each database or container a unique name, create it yourself, and touch only what you created. Use a new database name per run instead of drop and recreate, `docker run --rm`, and `docker rm -f <literal name>` instead of a variable. Run mutation or revert checks on a copy outside the checkout, never with `git checkout`, `git restore`, or `git stash`. Avoid recursive deletes; remove named files only.
+- Coordinator-only files: do not edit CI workflows, plan or spec status tags, ratchet or baseline files, or allowlists. Say in `worker_done` which of them need a change.
+- A command guard may stop you on a prompt only a person can answer. Raise it once with the command, then continue other work.
+- `worker_done` states the exact commit, the checks you ran with their outcome, what you removed or retained, and what you did not verify. Keep the text `rm -rf` out of the body.
+````

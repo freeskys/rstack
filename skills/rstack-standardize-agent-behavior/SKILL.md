@@ -56,7 +56,7 @@ When a check finds drift, explain the smallest proposed edit and request approva
 
 ## Opt-in repository rules
 
-The repository can opt into three rules in `AGENTS.md`: sequence diagrams, minimal design docs, and retrospective memory. After an audit that ran repository checks, offer each rule whose marker is missing: `<!-- rstack:superpowers-sequence-diagrams -->`, `<!-- rstack:superpowers-minimal-design-docs -->`, `<!-- rstack:superpowers-retrospectives -->`. Before offering or adding one, or explaining an `R-sequence-diagram`, `R-design-doc`, or `R-retrospective` warning, read [references/opt-in-rules.md](references/opt-in-rules.md) for the exact text and how to add it.
+The repository can opt into three rules in `AGENTS.md`: sequence diagrams, minimal design docs, and retrospective memory. After an audit that ran repository checks, offer each rule whose marker is missing: `<!-- rstack:superpowers-sequence-diagrams -->`, `<!-- rstack:superpowers-minimal-design-docs -->`, `<!-- rstack:superpowers-retrospectives -->`. Before offering or adding one, or explaining an `R-sequence-diagram`, `R-design-doc`, `R-retrospective`, or `R-worker-rules` warning, read [references/opt-in-rules.md](references/opt-in-rules.md) for the exact text and how to add it.
 
 ## Define and report verification
 

@@ -38,22 +38,19 @@ class OptionalWorkflowTest(unittest.TestCase):
         self.assertIn('skill discovery', BASE)
         self.assertIn('end-to-end', BASE)
 
-    def test_worker_brief_gives_scratch_fixtures_an_owner_and_a_clean_removal(self):
+    def test_worker_rules_live_in_agents_md_and_briefs_carry_only_the_delta(self):
         section = ORCA.split('## Brief workers and verify handoffs', 1)[1].split('\n## ', 1)[0]
-        for term in ('Scratch fixtures', 'unique name', 'created itself', 'outside the checkout',
-                     'removed, retained', 'command guard', 'only a person can answer'):
+        for term in ('Worker rules', 'AGENTS.md', 'rstack:orca-worker-rules', 'R-worker-rules',
+                     'Do not paste the standing rules', 'only a person can answer', '--task <task> --retry-of'):
             self.assertIn(term, section)
+        rules = (ROOT / 'skills/rstack-standardize-agent-behavior/references/opt-in-rules.md').read_text()
+        for term in ('unique name', 'outside the checkout', 'Coordinator-only files', 'worker_done'):
+            self.assertIn(term, rules)
 
-    def test_unread_follow_up_is_relaunched_instead_of_waited_on(self):
+    def test_mechanical_checks_are_scripts_not_prompts(self):
         section = ORCA.split('## Brief workers and verify handoffs', 1)[1].split('\n## ', 1)[0]
-        for term in ('Unread follow-ups', 'Queued', 'held', '--retry-of', 'new Dispatch', 'do not wait'):
+        for term in ('scope_check.py', 'merge_gates.py', 'gate_resolve.py', '--report-path', 'PASS'):
             self.assertIn(term, section)
-
-    def test_wakes_are_read_once_through_the_digest(self):
-        section = ORCA.split('## Close the review loop', 1)[1].split('\n## ', 1)[0]
-        for term in ('digest.py', 'one line per message', 'never run it a second time', 'check paths'):
-            self.assertIn(term, section)
-        self.assertTrue((ROOT / 'skills/rstack-standardize-agent-behavior-with-orca/scripts/digest.py').exists())
 
     def test_orca_skill_gates_sandbox_use_and_keeps_guard_on_outside(self):
         section = ORCA.split('## Run workers in a Docker sandbox', 1)[1].split('\n## ', 1)[0]

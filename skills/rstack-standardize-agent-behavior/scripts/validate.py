@@ -58,6 +58,7 @@ DIAGRAM_RULE = "<!-- rstack:superpowers-sequence-diagrams -->"
 DESIGN_DOC_RULE = "<!-- rstack:superpowers-minimal-design-docs -->"
 DESIGN_DOC_SECTIONS = ("Goal", "Approaches", "Design")
 RETRO_RULE = "<!-- rstack:superpowers-retrospectives -->"
+WORKER_RULE = "<!-- rstack:orca-worker-rules -->"
 WORKFLOW_MODELS = "## Workflow models"
 REVIEW_FOLLOWS = "A Review without a row follows Execution"
 # Harnesses whose models all come from one vendor; OpenCode, Pi, and Kilo Code route to many.
@@ -532,7 +533,7 @@ def workflow_models_problems(text):
     return problems
 
 
-def repo_checks(r, repo, diff_base=None):
+def repo_checks(r, repo, diff_base=None, with_orca=False):
     agents_md = read(repo / "AGENTS.md")
     if agents_md is None:
         r.add("FAIL", "R-agents", f"{repo}/AGENTS.md is missing")
@@ -587,6 +588,9 @@ def repo_checks(r, repo, diff_base=None):
                 untagged.append(f"{p.relative_to(repo)} needs a status line directly under its title")
     r.check("R-plan-status", untagged, "every plan and spec has a status line below its title", level="WARN")
     rules = (agents_md or "").splitlines()
+    if with_orca:  # workers load AGENTS.md but never the coordinator's skill
+        r.check("R-worker-rules", [] if WORKER_RULE in rules else ["AGENTS.md has no worker rules marker; see references/opt-in-rules.md"],
+                "AGENTS.md carries the Orca worker rules", level="WARN")
     diagrams, design_docs, retros = DIAGRAM_RULE in rules, DESIGN_DOC_RULE in rules, RETRO_RULE in rules
     if diagrams or design_docs or retros:
         first = "R-sequence-diagram" if diagrams else "R-design-doc" if design_docs else "R-retrospective"
@@ -624,7 +628,7 @@ def main():
             r.add("WARN", "R-repo", f"{args.repo} is not in a git repository; repository checks skipped")
         else:
             print(f"repo: {repo}")
-            repo_checks(r, repo, args.diff_base)
+            repo_checks(r, repo, args.diff_base, args.with_orca)
     c = r.counts
     print(f"\n{c['PASS']} passed, {c['FAIL']} failed, {c['WARN']} warnings")
     return 1 if c["FAIL"] else 0

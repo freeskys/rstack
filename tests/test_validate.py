@@ -41,6 +41,7 @@ STATUS_RULE = "## Plans and Specs — Status Tags\n\nrules\n"
 DIAGRAM_RULE = "<!-- rstack:superpowers-sequence-diagrams -->"
 DESIGN_DOC_RULE = "<!-- rstack:superpowers-minimal-design-docs -->"
 RETRO_RULE = "<!-- rstack:superpowers-retrospectives -->"
+WORKER_RULE = "<!-- rstack:orca-worker-rules -->"
 DIAGRAM = "## Sequence diagram\n\n```mermaid\nsequenceDiagram\n    A->>B: Request\n```\n"
 
 
@@ -638,6 +639,18 @@ class ValidateTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         warnings = {line.split()[2] for line in out.splitlines() if line.startswith("WARN  R-retrospective")}
         self.assertEqual(warnings, {"docs/superpowers/plans/no-retro.md", "docs/superpowers/plans/fenced.md"}, out)
+
+    def test_worker_rules_are_checked_only_for_orca_audits(self):
+        code, out = self.run_validate("--repo-only")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("R-worker-rules", out)
+        code, out = self.run_validate("--repo-only", "--with-orca")
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN  R-worker-rules", out)
+        write(self.repo / "AGENTS.md", f"# AGENTS.md\n\n{STATUS_RULE}\n{WORKER_RULE}\n")
+        code, out = self.run_validate("--repo-only", "--with-orca")
+        self.assertEqual(code, 0, out)
+        self.assertIn("PASS  R-worker-rules", out)
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 HEAD = re.compile(r"^(msg_\w+)\s+(\w+)\s+from\s+(\S+)(?:\s+\[(\w+)\])?\s*$")
 KV = re.compile(r'(\w[\w.]*)=("(?:[^"\\]|\\.)*"|\S+)')
 VERDICT = re.compile(r"\b(PASS|CHANGES NEEDED)\b", re.I)
+ACTION = re.compile(r"((?:Coordinator action|Left for you|You need to|Left:)[^.]*\.)")
 SHA = re.compile(r"\b(?:commit(?:ted)?|at|reviewed|exact SHA|SHA)\s+([0-9a-f]{7,40})\b", re.I)
 PATH = re.compile(r"(/(?:private|var|tmp|Users)/[^\s;\"'|&<>)]*)")
 RISKS = (
@@ -68,12 +69,14 @@ def inside_scratchpad(command):
 
 def prompt_line(lines, fields):
     command = fields.get("approval.summary.detail", "")
-    if not command:
-        later = [l for l in lines if l.startswith(("S=", "docker ", "rm ", "git ", "cd ", "orca "))]
-        command = later[0] if later else ""
+    if not command:  # a "Last output" screen: the command sits between its title and the hook notice
+        shown = [l for l in lines if not l.startswith("Hook ")]
+        start = next((i for i, l in enumerate(shown) if l == "Run shell command"), -1) + 1
+        end = next((i for i, l in enumerate(lines) if l.startswith("Hook ")), len(lines))
+        command = " ".join(lines[start:end]) if start and end > start else ""
     reason = fields.get("approval.summary.reason", "") or " ".join(l for l in lines if "[careful]" in l)
     where = "scratchpad-only" if inside_scratchpad(command) else "check paths"
-    return f'approval={fields.get("approval.approvalId", "?")} {risk(reason + " " + command)} ({where}): {command[:110]}'
+    return f'approval={fields.get("approval.approvalId", "?")} {risk(reason + " " + command)} ({where}): {command[:170]}'
 
 
 def describe(message):
@@ -92,7 +95,10 @@ def describe(message):
         if sha:
             parts.append("commit=" + sha.group(1)[:8])
         parts.append(lines[0][:90] if lines else "")
-    elif state == "open" or "waiting for permission" in body:
+        action = ACTION.search(body)
+        if action:
+            parts.append("ACTION: " + action.group(1)[:160])
+    elif state == "open" or "waiting for permission" in body or stop == "needs-input":
         parts.append("PROMPT " + prompt_line(lines, fields))
     elif state:
         parts.append(f"approval {state} ({lines[0][:60] if lines else ''})")
