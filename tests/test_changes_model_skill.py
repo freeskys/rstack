@@ -103,6 +103,13 @@ class ChangesModelSkillTest(unittest.TestCase):
         self.assertIn("Do not re-check a role while the user is still choosing", ORCA)
         self.assertIn("one question for the whole set", ORCA)
 
+    def test_chooser_shows_current_and_only_offers_installed_supported_harnesses(self):
+        self.assertIn("show each current harness in the `existing` value", SKILL)
+        self.assertIn("Offer only supported harnesses marked installed in the snapshot", SKILL)
+        self.assertIn("Do not ask the user to type a harness name", SKILL)
+        self.assertIn("locally cached model list", SKILL)
+        self.assertIn("supported harnesses", SKILL)
+
 
 class BaseReferenceTest(unittest.TestCase):
     def test_moved_text_is_linked_and_keeps_every_rule(self):
