@@ -86,6 +86,18 @@ class ChangesModelSkillTest(unittest.TestCase):
             self.assertIn(row, SKILL)
         self.assertIn("Any vendor can fill any role", SKILL)
 
+    def test_opencode_deepseek_is_a_quick_option(self):
+        self.assertIn("Quick options are ready rows", SKILL)
+        self.assertIn("`opencode` / `opencode-go/deepseek-v4.1-flash` / `default`", SKILL)
+        self.assertIn("DeepSeek V4.1 Flash 1214", SKILL)
+        self.assertIn("OpenCode DeepSeek quick option", SKILL)
+
+    def test_opencode_launch_validation_expects_a_real_turn(self):
+        self.assertIn("--check --worktree-mode existing", SKILL)
+        self.assertIn("launch in an existing worktree", SKILL)
+        self.assertIn("unsent draft", SKILL)
+        self.assertIn("Confirm the worker replies before relying on it", SKILL)
+
     def test_catalog_loads_once_and_caches_the_next_run(self):
         self.assertIn("scripts/catalog.py", SKILL)
         self.assertIn("~/.cache/rstack/harness-catalog.json", SKILL)
