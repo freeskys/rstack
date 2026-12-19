@@ -96,7 +96,12 @@ class ChangesModelSkillTest(unittest.TestCase):
         self.assertIn("--check --worktree-mode existing", SKILL)
         self.assertIn("launch in an existing worktree", SKILL)
         self.assertIn("unsent draft", SKILL)
-        self.assertIn("Confirm the worker replies before relying on it", SKILL)
+        self.assertIn("Verify the first reply or task progress separately", SKILL)
+        self.assertIn("OpenCode startup and recovery", SKILL)
+        self.assertIn("Connect an integration", SKILL)
+        self.assertIn("same Dispatch", SKILL)
+        self.assertIn("OpenCode startup and recovery", ORCA)
+        self.assertIn("first reply or task progress", ORCA)
 
     def test_catalog_loads_once_and_caches_the_next_run(self):
         self.assertIn("scripts/catalog.py", SKILL)
