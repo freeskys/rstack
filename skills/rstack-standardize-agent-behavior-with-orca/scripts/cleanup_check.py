@@ -83,7 +83,9 @@ def check_workers(args, path):
             dispatch = worker["dispatchId"]
             if dispatch == args.dispatch:
                 reported = worker
-            if worker.get("workspace") == workspace and worker["state"] not in {"succeeded", "failed"}:
+            settled = worker["state"] in {"succeeded", "failed"}
+            stopped = worker["state"] == "stopped" and worker.get("liveness") == "exited"
+            if worker.get("workspace") == workspace and not (settled or stopped):
                 raise ValueError(f"worker {dispatch} in this worktree is still unsettled")
         cursor = page.get("nextCursor")
         if not cursor:

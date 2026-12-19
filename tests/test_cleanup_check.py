@@ -71,6 +71,14 @@ print(json.dumps({"ok": True, "result": data[key]}))
         self.assertEqual(code, 1, out)
         self.assertIn("ctx_followup", out)
 
+    def test_stopped_attempt_requires_confirmed_exit(self):
+        stopped = {"dispatchId": "ctx_stopped", "workspace": self.workspace, "state": "stopped"}
+        for liveness, expected in (("exited", 0), ("unverifiable", 1)):
+            with self.subTest(liveness=liveness):
+                self.receipt([self.worker, dict(stopped, liveness=liveness)])
+                code, out = self.cleanup_check()
+                self.assertEqual(code, expected, out)
+
     def test_neither_other_workspace_nor_inside_report_counts(self):
         self.worker["workspace"] = "repo::/different"
         self.receipt()

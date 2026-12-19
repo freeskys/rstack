@@ -99,6 +99,8 @@ class ChangesModelSkillTest(unittest.TestCase):
         self.assertIn("Verify the first reply or task progress separately", SKILL)
         self.assertIn("OpenCode startup and recovery", SKILL)
         self.assertIn("Connect an integration", SKILL)
+        self.assertIn("terminal list --worktree <selector> --include-visual-layouts --json", SKILL)
+        self.assertIn("worker terminal handle", SKILL)
         self.assertIn("same Dispatch", SKILL)
         self.assertIn("OpenCode startup and recovery", ORCA)
         self.assertIn("first reply or task progress", ORCA)
