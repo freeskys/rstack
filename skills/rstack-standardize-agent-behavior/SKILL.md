@@ -44,6 +44,8 @@ Start delegated tasks and independent reviews in a fresh context, using the harn
 
 While waiting on an authorized task, use one completion notification or blocking wait when available. Read status and bounded diagnostics when an event, timeout, or blocker calls for them. If the harness has neither a wake nor a blocking wait, space out checks with backoff and surface changes that need action.
 
+When changing a signature or moving a path, enumerate callers and references on the starting revision. Include tests, generated bindings, and configuration where applicable. Recheck references after the change.
+
 ### Model selection
 
 Before planning or delegating workflow work, apply any explicit per-run model choices, then the repository's `Workflow models` rows in `AGENTS.md`, then the `rstack-changes-model` defaults for roles without an override. Read them with that skill's `scripts/catalog.py --defaults` rather than loading the whole skill. A Review without a row follows Execution. Use the Planning choice for the coordinator, Execution for implementation, and Review for task and final review.
@@ -59,6 +61,10 @@ When a check finds drift, explain the smallest proposed edit and request approva
 The repository can opt into three rules in `AGENTS.md`: sequence diagrams, minimal design docs, and retrospective memory. After an audit that ran repository checks, offer each rule whose marker is missing: `<!-- rstack:superpowers-sequence-diagrams -->`, `<!-- rstack:superpowers-minimal-design-docs -->`, `<!-- rstack:superpowers-retrospectives -->`. Before offering or adding one, or explaining an `R-sequence-diagram`, `R-design-doc`, `R-retrospective`, or `R-worker-rules` warning, read [references/opt-in-rules.md](references/opt-in-rules.md) for the exact text and how to add it.
 
 ## Define and report verification
+
+Record the revision or working tree scope, the command or observed assertion, and the result for each required check. For cross-repository work, record evidence per repository and name outstanding checks before claiming completion. For rollback, verify the state the rollback promises to restore.
+
+During debugging, distinguish the observed symptom from the cause. For cancellation or timeout, trace the earliest failing boundary and the originating context or deadline. Check version-specific library claims against the pinned dependency source or a focused test.
 
 When briefing an implementation task, state the behavior that must hold, the entry point users or CI actually invoke, and the applicable repository checks. Match the test to the behavior. For a CLI change involving flags or exit codes, run the command and assert its output and exit status. Make the condition under test the only reason the command can fail. When an entry point, export, or interface changes, run the repository suite that covers its known callers before requesting review.
 

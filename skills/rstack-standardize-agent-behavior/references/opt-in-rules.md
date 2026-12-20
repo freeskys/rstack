@@ -67,5 +67,5 @@ When you are a dispatched Orca worker, these rules apply on top of your task.
 - Scratch resources: give each database or container a unique name, create it yourself, and touch only what you created. Use a new database name per run instead of drop and recreate, `docker run --rm`, and `docker rm -f <literal name>` instead of a variable. Run mutation or revert checks on a copy outside the checkout, never with `git checkout`, `git restore`, or `git stash`. Avoid recursive deletes; remove named files only.
 - Coordinator-only files: do not edit CI workflows, plan or spec status tags, ratchet or baseline files, or allowlists. Say in `worker_done` which of them need a change.
 - A command guard may stop you on a prompt only a person can answer. Raise it once with the command, then continue other work.
-- `worker_done` states the exact commit, the checks you ran with their outcome, what you removed or retained, and what you did not verify. Keep the text `rm -rf` out of the body.
+- `worker_done` states the exact commit, the checks you ran with their outcome, what you removed or retained, and what you did not verify. Keep the text `rm -rf` out of the body. For cross-repository work, report check scope and outcome for each repository.
 ````
