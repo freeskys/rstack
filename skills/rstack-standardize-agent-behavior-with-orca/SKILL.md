@@ -54,7 +54,7 @@ Before each worker role's first dispatch, apply the Orca launch check in `rstack
 
 After each `worker-start`, compare `launch.requested` with `launch.effective` in its receipt (`--full --json`). If an explicit model or effort is absent from the effective options or differs, report it and ask the user before relying on that worker or dispatching more with that choice. For an approved no-override launch, report the effective values; there is no requested value to match.
 
-For OpenCode, follow [OpenCode startup and recovery](../rstack-changes-model/SKILL.md#opencode-startup-and-recovery). After the matching launch receipt, verify the worker's first reply or task progress before counting it as started or launching a batch with that setup.
+For OpenCode, follow [OpenCode startup and recovery](../rstack-changes-model/SKILL.md#opencode-startup-and-recovery). The receipt alone does not show which model is running. Check the model on the worker's screen, then verify the worker's first reply or task progress before counting it as started or launching a batch with that setup.
 
 If Orca reports a hook approval prompt, identify the blocked task and where the user can resolve it. Include the hook changes if the harness shows them. Follow Orca's receipt for the existing dispatch. Once the prompt is resolved, confirm that Orca delivered the brief before treating the worker as started. If the start expires, follow the documented recovery for that dispatch.
 
@@ -77,6 +77,8 @@ Deterministic checks: do not rely on a worker following a prompt for what a scri
 Before removing a finished local worker's checkout, run `scripts/cleanup_check.py --worktree <absolute-path> --commit <reported-sha> --into refs/heads/<integration-branch> --run <run-id> --dispatch <dispatch-id> --orca <exe>`. For a published PR branch use `--remote origin --into refs/heads/<pr-branch>` to check its current remote tip. Pass `--report <path>` for each report file already saved outside the checkout. The check requires a clean checkout at the reported SHA, durable commit reachability, and a successful matching dispatch with no unsettled workers in that worktree in the named Run. It reads state without deleting anything.
 
 The coordinator still confirms no other Run, review or follow-up needs the checkout and that any required artifacts, including ignored files, were saved. Recheck immediately before removing the worktree. Use Orca's normal worktree removal without force and keep the branch. If a check fails, keep the worktree and report the blocker.
+
+Put every constraint in the start brief (`--spec-file`). A message sent to a worker that is already busy waits until its turn ends, so a correction sent right after the start can arrive after the work is done.
 
 Unread follow-ups: a `send` to a worker can return `Queued` with a warning that Orca cannot verify the worker accepts input, and a later `held` escalation means the mail is still unread. Check once for a `worker_done` or an answered approval. If the mail is still unread, do not wait on the terminal or ask the user to type into it: launch the follow-up as a new Dispatch with `worker-start --task <task> --retry-of <dispatch>` from the worker's last commit (or its worktree, when the work is uncommitted), and put the fix list in the new brief. Use the replacement Dispatch for reports.
 

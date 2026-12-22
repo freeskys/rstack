@@ -44,6 +44,22 @@ class ChangesModelSkillTest(unittest.TestCase):
         self.assertIn("set up, add, or change", BASE)
         self.assertIn("rstack-changes-model", BASE)
 
+    def test_opencode_start_is_verified_on_screen_with_a_recovery(self):
+        startup = SKILL.split("### OpenCode startup and recovery", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("opencode run -m <provider/model> --format json", startup)
+        self.assertIn("the receipt can match while the session runs another model", startup)
+        self.assertIn("opencode --standalone -s <session-id>", startup)
+        self.assertIn("types the brief into the shell", startup)
+        self.assertIn("ended its turn without `worker_done`", startup)
+
+    def test_start_brief_is_complete(self):
+        self.assertIn("Put every constraint in the start brief", ORCA)
+
+    def test_worker_rule_avoids_the_guarded_docker_command(self):
+        rules = (REFERENCES / "opt-in-rules.md").read_text()
+        self.assertIn("`docker stop <literal name>`", rules)
+        self.assertNotIn("`docker rm -f <literal name>`", rules)
+
     def test_preflight_launch_and_review_stay_distinct(self):
         self.assertIn("live runtime readiness separately", README)
         self.assertIn("defaults come from `rstack-changes-model`", ORCA)
