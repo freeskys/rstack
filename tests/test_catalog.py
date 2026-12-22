@@ -136,7 +136,7 @@ class CatalogScriptTest(unittest.TestCase):
         self.assertEqual(self.queries(), [])
         self.assertEqual(set(defaults), {"defaults"})
         roles = {row["Role"]: row for row in defaults["defaults"]["roles"]}
-        self.assertEqual(roles["Execution"]["Model"], "`claude-sonnet-5-5`")
+        self.assertEqual(roles["Execution"]["Model"], "`claude-sonnet-5-6`")
         self.assertNotIn("Review", roles)
         tiers = {row["Harness"]: row for row in defaults["defaults"]["tiers"]}
         self.assertEqual(tiers["Grok Build"]["Plan tier"], "`grok-4.7`")

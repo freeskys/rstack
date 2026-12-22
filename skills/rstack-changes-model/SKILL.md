@@ -14,11 +14,11 @@ Read the repository's `AGENTS.md` and the applicable workflow instructions. Reso
 | Role | Harness | Model | Effort |
 | --- | --- | --- | --- |
 | Planning | Codex | `gpt-6.2-sol` | `medium` |
-| Execution | Claude Code | `claude-sonnet-5-5` | `medium` |
+| Execution | Claude Code | `claude-sonnet-5-6` | `medium` |
 
 The default effort is `medium` for every role.
 
-Review follows Execution unless it has its own saved row or per-run choice: it uses the plan tier of the first harness in this order that is in the snapshot and is a different vendor from the resolved Execution model: Codex, Claude Code, Antigravity, then Grok Build. With the defaults that is Codex `gpt-6.2-sol`; with Codex execution it is Claude Code `claude-opus-5-5`. When none qualifies, or Execution's vendor is unknown, ask the user. Per-task review, whole-branch review, and the review half of every vendor check use this resolved Review.
+Review follows Execution unless it has its own saved row or per-run choice: it uses the plan tier of the first harness in this order that is in the snapshot and is a different vendor from the resolved Execution model: Codex, Claude Code, Antigravity, then Grok Build. With the defaults that is Codex `gpt-6.2-sol`; with Codex execution it is Claude Code `claude-opus-5-6`. When none qualifies, or Execution's vendor is unknown, ask the user. Per-task review, whole-branch review, and the review half of every vendor check use this resolved Review.
 
 This skill is the single source for these defaults. Workflow instructions point here instead of keeping their own model table. To resolve roles without reading this file, run:
 
@@ -36,7 +36,7 @@ Any vendor can fill any role: Planning, Execution, or Review. These are the mode
 
 | Harness | Plan tier | Execute tier | Effort |
 | --- | --- | --- | --- |
-| Claude Code | `claude-opus-5-5` | `claude-sonnet-5-5` | `medium` |
+| Claude Code | `claude-opus-5-6` | `claude-sonnet-5-6` | `medium` |
 | Codex | `gpt-6.2-sol` | `gpt-6-luna` | `medium` |
 | Antigravity | `gemini-4-carbon-medium` | `gemini-4-hydrogen-medium` | `medium` when the listed ID has that suffix |
 | Grok Build | `grok-4.7` | `grok-4.7` | `medium` |
@@ -80,7 +80,7 @@ For direct launches use the native catalogs above.
 Check the saved combinations with one command, naming every role launched through Orca. These checks are read-only, start no worker, and need neither Orca guide. The script runs them, so do not run the Orca status, agent, or help commands yourself. Load `ORCA skills get orchestration` and `ORCA skills get orca-cli` only before the first `worker-start`, once per session.
 
 ```bash
-python3 "<directory-of-this-skill>/scripts/catalog.py" --check execution=claude:claude-sonnet-5-5:medium review=codex:gpt-6.2-sol:medium
+python3 "<directory-of-this-skill>/scripts/catalog.py" --check execution=claude:claude-sonnet-5-6:medium review=codex:gpt-6.2-sol:medium
 ```
 
 Write a role as `role=agent:model:effort`, with effort `default` to omit the override, or `role=agent` when it has no model override. Add:
@@ -120,7 +120,7 @@ When the request already names a role's harness and model, such as the `Models:`
 
 ```text
 Change Planning (existing: codex / `gpt-6.2-sol` / medium)
-Change Execution (existing: claude / `claude-sonnet-5-5` / medium)
+Change Execution (existing: claude / `claude-sonnet-5-6` / medium)
 Change Review (existing: codex / `gpt-6.2-sol` / medium)
 Cancel
 ```

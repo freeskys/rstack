@@ -8,7 +8,7 @@ Paste this into Claude Code, Codex, OpenCode, Antigravity, Pi, Kilo Code, or Gro
 
 ```text
 Set up rstack in this agent. Workflow: base.
-Models: Planning claude/claude-opus-5-5/medium, Execution codex/gpt-6-luna, Review follow-execution.
+Models: Planning claude/claude-opus-5-6/medium, Execution codex/gpt-6-luna, Review follow-execution.
 
 I authorize you to install and enable the missing skills below at user scope
 for the current agent in base mode, or the selected Orca agents in orca mode.

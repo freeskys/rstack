@@ -34,7 +34,7 @@ class ChangesModelSkillTest(unittest.TestCase):
 
     def test_setup_prompt_can_preselect_models(self):
         quick_start = README.split("## Quick start", 1)[1].split("## ", 1)[0]
-        self.assertIn("Models: Planning claude/claude-opus-5-5/medium", quick_start)
+        self.assertIn("Models: Planning claude/claude-opus-5-6/medium", quick_start)
         self.assertIn("If a Models line is present", quick_start)
         self.assertIn("rstack-changes-model", quick_start)
         self.assertIn("already names a role's harness and model", SKILL)
@@ -60,7 +60,7 @@ class ChangesModelSkillTest(unittest.TestCase):
         self.assertIn("catalog.py --defaults", BASE)
         self.assertIn("except OpenCode, which saves `default` because it accepts no effort", SKILL)
         self.assertIn("| Planning | Codex | `gpt-6.2-sol` | `medium` |", SKILL)
-        self.assertIn("| Execution | Claude Code | `claude-sonnet-5-5` | `medium` |", SKILL)
+        self.assertIn("| Execution | Claude Code | `claude-sonnet-5-6` | `medium` |", SKILL)
         self.assertNotIn("| Review | Codex |", SKILL)
         self.assertIn("Review follows Execution", SKILL)
         self.assertIn("Codex, Claude Code, Antigravity, then Grok Build", SKILL)
@@ -79,7 +79,7 @@ class ChangesModelSkillTest(unittest.TestCase):
         self.assertIn("R-workflow-models", INSTALL)
         self.assertIn("The default effort is `medium`", SKILL)
         self.assertIn("| Harness | Plan tier | Execute tier | Effort |", SKILL)
-        for row in ("| Claude Code | `claude-opus-5-5` | `claude-sonnet-5-5` | `medium` |",
+        for row in ("| Claude Code | `claude-opus-5-6` | `claude-sonnet-5-6` | `medium` |",
                     "| Codex | `gpt-6.2-sol` | `gpt-6-luna` | `medium` |",
                     "| Antigravity | `gemini-4-carbon-medium` | `gemini-4-hydrogen-medium` | `medium` when the listed ID has that suffix |",
                     "| Grok Build | `grok-4.7` | `grok-4.7` | `medium` |"):
