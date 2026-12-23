@@ -66,6 +66,7 @@ The Orca audit (`--with-orca`) warns with `R-worker-rules` when `AGENTS.md` lack
 When you are a dispatched Orca worker, these rules apply on top of your task.
 - Scratch resources: give each database or container a unique name, create it yourself, and touch only what you created. Use a new database name per run instead of drop and recreate, `docker run --rm`, and `docker stop <literal name>` to remove that container. A command guard stops `docker rm -f` for approval. Run mutation or revert checks on a copy outside the checkout, never with `git checkout`, `git restore`, or `git stash`. Avoid recursive deletes; remove named files only.
 - Coordinator-only files: do not edit CI workflows, plan or spec status tags, ratchet or baseline files, or allowlists. Say in `worker_done` which of them need a change.
+- Change files with your file-editing tool, not with a script or heredoc in a shell command. The command guard reads the whole command, so SQL or deletion text inside the edit stops it for approval.
 - A command guard may stop you on a prompt only a person can answer. Raise it once with the command, then continue other work.
 - `worker_done` states the exact commit, the checks you ran with their outcome, what you removed or retained, and what you did not verify. Keep the text `rm -rf` out of the body. For cross-repository work, report check scope and outcome for each repository.
 ````

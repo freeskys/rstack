@@ -38,6 +38,34 @@ class OptionalWorkflowTest(unittest.TestCase):
         self.assertIn('skill discovery', BASE)
         self.assertIn('end-to-end', BASE)
 
+    def test_high_risk_tasks_settle_and_review_a_risk_sheet_before_coding(self):
+        section = BASE.split('## Settle risk cases before coding', 1)[1].split('\n## ', 1)[0]
+        for term in ('access control', 'isolation boundaries', 'deletion or export',
+                     'cannot be undone', '**Never:**', '**Access:**', '**Stores:**', '**Events:**',
+                     '**Open decisions:**', 'Before implementation starts, a fresh reviewer',
+                     'shows them failing', 'needs no sheet'):
+            self.assertIn(term, section)
+        brief = ORCA.split('## Brief workers and verify handoffs', 1)[1].split('\n## ', 1)[0]
+        for term in ('Settle risk cases before coding', 'before the executor\'s `worker-start`'):
+            self.assertIn(term, brief)
+
+    def test_findings_are_triaged_and_medium_and_low_are_deferred_by_default(self):
+        section = BASE.split('## Triage findings', 1)[1].split('\n## ', 1)[0]
+        rows = {line.split('|')[1].strip(): line for line in section.splitlines() if line.startswith('| ')}
+        for level in ('Critical', 'High'):
+            self.assertIn('Fix', rows[level])
+        for level in ('Medium', 'Low'):
+            self.assertIn('Defer', rows[level])
+        for term in ('realistic', 'required check', 'cannot lower', 'deferred list', 'Rate a deferred finding again',
+                     'only when the user asks'):
+            self.assertIn(term, section)
+        self.assertIn('Critical and High findings are review blockers', BASE)
+
+    def test_worker_rules_keep_guarded_text_out_of_shell_edits(self):
+        rules = (ROOT / 'skills/rstack-standardize-agent-behavior/references/opt-in-rules.md').read_text()
+        worker = rules.split('<!-- rstack:orca-worker-rules -->', 1)[1].split('````', 1)[0]
+        self.assertIn('file-editing tool', worker)
+
     def test_worker_rules_live_in_agents_md_and_briefs_carry_only_the_delta(self):
         section = ORCA.split('## Brief workers and verify handoffs', 1)[1].split('\n## ', 1)[0]
         for term in ('Worker rules', 'AGENTS.md', 'rstack:orca-worker-rules', 'R-worker-rules',

@@ -60,6 +60,39 @@ When a check finds drift, explain the smallest proposed edit and request approva
 
 The repository can opt into three rules in `AGENTS.md`: sequence diagrams, minimal design docs, and retrospective memory. After an audit that ran repository checks, offer each rule whose marker is missing: `<!-- rstack:superpowers-sequence-diagrams -->`, `<!-- rstack:superpowers-minimal-design-docs -->`, `<!-- rstack:superpowers-retrospectives -->`. Before offering or adding one, or explaining an `R-sequence-diagram`, `R-design-doc`, `R-retrospective`, or `R-worker-rules` warning, read [references/opt-in-rules.md](references/opt-in-rules.md) for the exact text and how to add it.
 
+## Settle risk cases before coding
+
+A task is high-risk when a mistake could give someone access they should not have, mix data that must stay separate, lose or expose data, or cause an effect that cannot be undone. Changes to access control, isolation boundaries, deletion or export, stored data formats, and secrets are high-risk. Before sending its implementation brief, write a risk sheet and save its path in the brief. The sheet has five parts:
+
+1. **Never:** each outcome that must not happen, one line each.
+2. **Access:** each kind of caller against each operation, with the expected answer.
+3. **Stores:** every place the data lives, including files, caches, queues, logs, and other services, with who reads, writes, and deletes it.
+4. **Events:** each store and state change against a crash, a retry, a late or duplicate answer, two callers at once, a change of owner or context, old data after an upgrade, and a rollback, with the expected result.
+5. **Open decisions:** cases the request does not settle. Get each one answered before coding.
+
+Before implementation starts, a fresh reviewer compares the sheet with the code and reports missing or wrong rows. The implementer then writes the rows as tests, shows them failing, and implements. A row that cannot be a test names the check that proves it.
+
+The task review checks every row first, then looks for cases the sheet lacks. For each one found, add the row and check its siblings: the same store with the other events, and the same event with the other stores. If the repository keeps retrospectives, record a kind of failure that other tasks can meet there, and read the matching ones before writing the next sheet.
+
+A task that is not high-risk needs no sheet. One passing review on its final commit is enough.
+
+## Triage findings
+
+Rate every finding from a review, a test, or the work itself by its worst realistic harm and how likely that harm is.
+
+| Severity | When | Action |
+| --- | --- | --- |
+| Critical | Normal use or an easy attack causes unauthorized access, loss or exposure of data, an effect that cannot be undone, or an outage | Fix now, before other work on the task |
+| High | The same harm under less common but realistic conditions, a main function broken with no workaround, an approved requirement not met, or a failing required check | Fix before the task is accepted |
+| Medium | Limited or recoverable harm, or a workaround exists | Defer |
+| Low | Small or unlikely effect, polish, naming, or a missing test for code shown to be correct | Defer |
+
+The reviewer gives each finding a severity, the failure it causes, and the conditions that trigger it. Rate by this table when another workflow uses different names. A finding with no concrete failure is Low. When harm that cannot be undone sits between two levels, choose the higher. The implementer cannot lower a severity; the reviewer or the user can, with a reason.
+
+Fix deferred findings only when the user asks. They do not hold up acceptance or start another fix or review round. Keep one deferred list where the repository tracks follow-up work, or in the plan, with the severity, location, failure, and trigger of each. Give the user the new entries in the completion report, so that they can choose any to fix.
+
+Rate a deferred finding again when later work touches that code, makes the failure easier to reach, or enables the feature for real users. If it is now Critical or High, it must be fixed.
+
 ## Define and report verification
 
 Record the revision or working tree scope, the command or observed assertion, and the result for each required check. For cross-repository work, record evidence per repository and name outstanding checks before claiming completion. For rollback, verify the state the rollback promises to restore.
@@ -70,7 +103,7 @@ When briefing an implementation task, state the behavior that must hold, the ent
 
 In the existing completion report, identify the verified commit SHA or local working tree and give the commands run against it and their results. Name any required check that could not run and why. If a hook was blocked, identify the check it would have run and report any equivalent check run directly.
 
-Keep review blockers tied to an approved requirement, a concrete regression, or a required check. For each blocker, report a check that reproduces the original defect and proves the fix. Re-review outstanding blockers and regressions introduced by their fixes. Record optional improvements separately. If the same blocker remains after the workflow's escalation, report the evidence and the decision needed instead of repeating an unchanged review.
+Critical and High findings are review blockers. Tie each one to an approved requirement, a concrete failure or regression, or a required check. For each blocker, report a check that reproduces the original defect and proves the fix. Re-review outstanding blockers and regressions introduced by their fixes. Put every other finding on the deferred list. If the same blocker remains after the workflow's escalation, report the evidence and the decision needed instead of repeating an unchanged review.
 
 Finish when the delivered change meets the approved criteria and its required checks and reviews pass. Treat verified local changes as delivery when that is the requested scope. Follow the repository's instructions for plan status, commits, merges, and publication.
 
