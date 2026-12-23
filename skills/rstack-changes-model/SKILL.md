@@ -87,40 +87,53 @@ Write a role as `role=agent:model:effort`, with effort `default` to omit the ove
 
 - `--orca <executable>` for a workflow-pinned executable. Otherwise the script takes `ORCA_CLI_COMMAND`, then `orca-dev` in a dev checkout (`ORCA_DEV_REPO_ROOT`), then `orca-ide` on Linux outside an Orca terminal, then `orca`.
 - `--environment <id>` for a paired server, once per execution host; the default is `local`. To start a worker there, the Run home uses `worker-start --on <id>` instead, where `--worktree current` is invalid.
-- `--worktree <selector>` for an existing workspace, and `--worktree-mode <mode>` when the workflow does not launch with `new-child`.
+- `--worktree <selector>` for an existing workspace.
 
 A Docker sandbox (see `rstack-sandbox`) is its own execution host and needs its own check, since each sandbox holds one harness.
 
-The output names the executable to use as `ORCA` in later commands, and gives each role a verdict. `ok` means the harness is installed, the model is listed with that effort, `worker-start` accepts the override, and `orchestration.worker-launch-preferences.v1` is present on the Run home and the execution host. `fail` and `unverified` list their problems. Run the script with no roles after `--check` to read only the runtime state. If the executable cannot run, report its error and do not try another.
+The output names the executable to use as `ORCA` in later commands, and gives each role a verdict. `ok` means the harness is installed, the model is listed with that effort, and, for `start: worker-start`, that `worker-start` accepts the override and `orchestration.worker-launch-preferences.v1` is present on the Run home and the execution host. `fail` and `unverified` list their problems. Run the script with no roles after `--check` to read only the runtime state. If the executable cannot run, report its error and do not try another.
 
 A catalog entry alone, from Orca or the standalone CLI, does not show that the launch works. [Orca orchestration](https://orca.dev/docs/cli/orchestration)
 
-- OpenCode accepts an explicit model only in an existing worktree on an execution host that verifies the CLI version and model. It accepts no effort, so save `default`. An explicit OpenCode model is therefore incompatible with a `new-child` launch. Follow [OpenCode startup and recovery](#opencode-startup-and-recovery) for the live check.
+- A role with `start: session` needs an existing worktree, so create one before the start. Follow [Start and recover workers](#start-and-recover-workers).
 - An agent that `worker-start` gives no model override launches with the model from its own config.
 - When an override is unsupported, unlisted, or cannot be verified, report the role and the reason, then ask the user to choose: another combination, no override, or a different worktree mode if the workflow allows it. Do not apply any of these without that choice. An approved no-override launch is a fresh dispatch that omits both `--model` and `--effort`. `worker-start --retry-of` can inherit the retried Dispatch's model and effort.
 - After a launch, compare `launch.requested` with `launch.effective` in the `worker-start --full --json` receipt. Report a missing or different value.
 
-When `orchestration send` reopens an OpenCode worker, read the receipt for a model carry-over warning. If resume preferences are unverified, check the reopened Dispatch's actual provider/model through its reply or terminal status and confirm the task started. Keep the live Dispatch if its model matches. If the model differs or remains unknown, report the uncertainty and follow Orca's recovery before relying on the worker.
+When `orchestration send` reopens a worker with `start: session`, read the receipt for a model carry-over warning. If resume preferences are unverified, check the reopened Dispatch's actual provider/model through its reply or terminal status and confirm the task started. Keep the live Dispatch if its model matches. If the model differs or remains unknown, report the uncertainty and follow Orca's recovery before relying on the worker.
 
 Distinguish missing harnesses, failed discovery, and successful listings. Mark saved selections you cannot verify. When a catalog is only available interactively, ask the user to confirm the exact picker entry. A successful listing establishes that the harness advertises a model. A short successful turn establishes live access with those credentials. Neither shows that an Orca launch will apply the choice.
 
-### OpenCode startup and recovery
+### Start and recover workers
 
-1. Run the preflight with `--check --worktree-mode existing` and the intended worktree selector. For a fresh task, create its worktree without starting an agent, then launch in an existing worktree with `worker-start --worktree <selector> --agent opencode --model <provider/model> --full --json`, alongside the normal Run and Task flags. Omit `--effort`. If the user has enabled Orca Chat for OpenCode and the host supports it, verify the receipt reports Chat. Supervised `worker-start` uses the configured mode and has no per-launch `--surface` flag.
-2. Within a minute of each start or reopen, run `worker-read` once and compare the model name in the OpenCode status line (`Build · <model>`) with the saved model. Orca records the settings it asked for, so the receipt can match while the session runs another model. A different model, or an error naming another provider's sign-in, means the start failed: run `worker-stop` on that Dispatch and use step 5. Verify the first reply or task progress separately. If startup is unclear, inspect the Dispatch once with `worker-show` and use a bounded `worker-read` when needed. A waiting model picker, `Connect an integration` screen, or a brief left as an unsent draft means the task is waiting for input.
-3. A precreated worktree can have a shell tab next to its OpenCode worker tab. If two tabs appear, match the worker terminal handle from the launch receipt or `worker-show` to `terminal list --worktree <selector> --include-visual-layouts --json`. Use that tab's title when directing the user to the picker or draft. The shell tab is separate from the supervised Dispatch.
-4. Keep the same Dispatch while live. Follow Orca's supported recovery. If the model picker is open, point the user to the exact worker and configured model. If the correct model is already selected and the brief is visible as a draft, ask the user to press Enter once in that worker. This can happen on both initial launch and reopen, even when Orca reports `input_accepted` or activity as `working`. Avoid duplicate workers and blind keypresses. After any manual step, verify the worker replied and record that this launch required intervention. Retry only after Orca confirms the attempt has stopped or failed, using its recovery instructions. Confirm an unattended launch separately before sending more workers with the same setup.
-5. When a start opens on the wrong model, create the session on the right model first, then attach the worker to it. A saved session keeps its model; the interactive `opencode` command has no model flag. This applies the model the user already chose, so go ahead without asking again. From the target worktree:
+Start every worker with one command, whatever its harness and model:
 
-   ```bash
-   opencode run -m <provider/model> --format json 'Reply with the single word ok. Do nothing else.'
-   ORCA terminal create --worktree path:<worktree> --command 'opencode --standalone -s <session-id>' --keep-open --json
-   ORCA terminal read --terminal <handle>
-   ORCA orchestration worker-start --run <run-id> --spec-file <brief> --terminal <handle>
-   ```
+```bash
+python3 "<directory-of-this-skill>/scripts/start_worker.py" --agent <harness> --model <model> --effort <effort> --worktree <selector> -- --run <run-id> --from <terminal> --spec-file <brief> --task-title <title>
+```
 
-   Take the `ses_…` ID from the first command. If that command returns an error, such as a region or privacy restriction, the model is unavailable to this account: report the error and ask the user for another model. Leave account settings to the user. Run `worker-start` only after `terminal read` shows the OpenCode input box and the right model. Against a terminal without a running agent, it types the brief into the shell. Orca does not close a terminal you created, so close it yourself when the worker is done.
-6. When a worker ended its turn without `worker_done`, read the last output. For a temporary service error, such as `The inference service is overloaded`, check the worktree and send a short "continue from where you stopped" message to the same Dispatch. If it fails again, tell the user.
+Everything after `--` goes to `worker-start` unchanged. Add `--orca <executable>` for a workflow-pinned one.
+
+- **`start: worker-start`** in the launch check: the harness takes its model from `worker-start`, and the command passes it on.
+- **`start: session`**: the harness can open on another model while the receipt still matches. Create the worktree first and pass `path:<worktree>`. The command creates a session on the chosen model, opens it in a terminal, and sends the brief only after the screen shows that model. On another model it closes its terminal and sends nothing. Give effort `default`. Close the terminal yourself when the worker is done, because Orca does not close a terminal you created.
+
+The session steps for each harness are the `SESSION_HARNESSES` table in `scripts/catalog.py`. Models need no entry. Add a harness only after a live start proved each of its values.
+
+If the command reports `"started": false`:
+
+- `no session on <model>` with an error such as a region or privacy restriction means the model is unavailable to this account. Report it and ask the user for another model.
+- `the screen shows …` or `the harness screen did not appear`: retry once, then report it. Do not start the worker on another model.
+- An error after a `terminal` was printed comes from `worker-start`. Check with `worker-show` whether it took effect before you retry.
+
+A successful start shows the right model, not a working one. Verify the first reply or task progress separately.
+
+Never send a brief to a terminal without a running agent: it types the brief into the shell.
+
+Workers run unattended, so prevent and clear prompts:
+
+1. Harnesses can ask a person before some actions, such as reading `.env` files, examples included. Forbid those actions in the brief and state the values the worker needs, without secrets.
+2. When a worker stops at a prompt, deny it with a safer way if the message gives an approval ID. Without an ID, read the worktree's status, add the missing rule to the brief, close that terminal, and start a new worker in the same worktree. Do not approve the prompt or type into the worker's terminal.
+3. When a worker ended its turn without `worker_done`, read the last output. For a temporary service error, such as `The inference service is overloaded`, check the worktree and send a short "continue from where you stopped" message to the same Dispatch. If it fails again, tell the user.
 
 
 ## Present and save choices

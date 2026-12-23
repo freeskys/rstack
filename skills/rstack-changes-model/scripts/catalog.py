@@ -3,7 +3,7 @@
 
 Usage: python3 catalog.py [--cache PATH] [--refresh] [--ttl SECONDS] [--defaults]
        python3 catalog.py --check [ROLE=AGENT[:MODEL:EFFORT] ...] [--environment TARGET]
-           [--worktree SELECTOR] [--worktree-mode MODE] [--orca EXECUTABLE]
+           [--worktree SELECTOR] [--orca EXECUTABLE]
 Prints one compact JSON snapshot. A later run skips catalog commands whose executable
 path and mtime are unchanged and whose cached entry is younger than the TTL.
 --defaults prints only the role defaults and tiers read from SKILL.md, querying nothing.
@@ -31,6 +31,19 @@ SKIP_LINE_PREFIXES = ("available", "default model", "you are", "usage", "models:
 SKILL = Path(__file__).resolve().parents[1] / "SKILL.md"
 ROLE_EFFORT = "medium"  # every role's effort; efforts are printed only for models without it
 LAUNCH_CAPABILITY = "orchestration.worker-launch-preferences.v1"
+# Harnesses whose model is fixed by creating a session on it first. start_worker.py runs these steps;
+# add a harness here only after a live start proved each value.
+#   create: makes a session on {model} without a screen; session: finds its ID in that output;
+#   attach: opens it in a terminal; status: the model name shown on that screen.
+SESSION_HARNESSES = {
+    "opencode": {
+        "create": ("opencode", "run", "-m", "{model}", "--format", "json",
+                   "Reply with the single word ok. Do nothing else."),
+        "session": r'"sessionID":\s*"(ses_[A-Za-z0-9]+)"',
+        "attach": "opencode --standalone -s {session}",
+        "status": r"Build\s+·\s+([^\n]+)",
+    },
+}
 
 
 @dataclass(frozen=True)
@@ -497,7 +510,7 @@ def model_flag_help(executable: str) -> str:
 
 
 def judge_role(agent: str, model: str | None, effort: str, installed: dict, models: tuple,
-               flag_help: str, capability: str, worktree_mode: str) -> tuple[str, list[str]]:
+               flag_help: str, capability: str) -> tuple[str, list[str]]:
     listing, listing_error = installed
     if listing_error:
         return "unverified", [f"installed agents: {listing_error}"]
@@ -506,7 +519,8 @@ def judge_role(agent: str, model: str | None, effort: str, installed: dict, mode
     if model is None:
         return ("ok", []) if effort == "default" else ("fail", ["--effort requires --model"])
     failed, unknown = [], []
-    if capability != "ok":
+    pinned = agent in SESSION_HARNESSES  # start_worker.py sets the model, not worker-start
+    if capability != "ok" and not pinned:
         (failed if capability.startswith("missing") else unknown).append(f"{LAUNCH_CAPABILITY} is {capability}")
     result, error = models
     option = next((item for item in result.get("models") or [] if item.get("id") == model), None)
@@ -514,28 +528,24 @@ def judge_role(agent: str, model: str | None, effort: str, installed: dict, mode
         unknown.append(f"model list: {error}")
     elif option is None:
         failed.append("model is not listed")
-    elif effort != "default" and agent != "opencode":
+    elif effort != "default" and not pinned:
         efforts = [level.get("value") for level in option.get("efforts") or []]
         if not efforts:
             unknown.append("the model lists no efforts")
         elif effort not in efforts:
             failed.append(f"model does not support effort {effort}")
-    if not flag_help:
+    if pinned:
+        if effort != "default":
+            failed.append(f"{listing[agent]} accepts no effort; save default")
+    elif not flag_help:
         unknown.append("worker-start help does not say which agents accept --model")
     elif not any(re.search(rf"\b{re.escape(name)}\b", flag_help, re.I) for name in (agent, listing[agent])):
         failed.append(f"worker-start does not accept --model for {agent}")
-    if effort != "default" and agent != "opencode" and flag_help:
+    if effort != "default" and not pinned and flag_help:
         if "--effort" not in flag_help:
             unknown.append("worker-start help does not say that it accepts --effort")
         elif agent == "dsh":
             unknown.append("worker-start takes --effort for dsh in Chat mode only")
-    if agent == "opencode":
-        if effort != "default":
-            failed.append("OpenCode accepts no effort; save default")
-        if worktree_mode.startswith("new-"):
-            failed.append("OpenCode takes a model only in an existing worktree")
-        else:
-            unknown.append("confirm the execution host's OpenCode CLI version")
     if failed:
         return "fail", failed + unknown
     return ("unverified", unknown) if unknown else ("ok", [])
@@ -551,7 +561,7 @@ def parse_role(text: str) -> tuple[str, str, str | None, str]:
     return role, agent, model or None, effort or "default"
 
 
-def launch_check(executable: str, roles: list, environment: str, worktree: str | None, worktree_mode: str) -> dict:
+def launch_check(executable: str, roles: list, environment: str, worktree: str | None) -> dict:
     def status(target: str) -> tuple[dict, str | None]:
         result, error = orca_result([executable, "status", "--environment", target])
         return result.get("runtime") or {}, error
@@ -587,8 +597,9 @@ def launch_check(executable: str, roles: list, environment: str, worktree: str |
     flag_help = model_flag_help(executable) if wanted else ""
     for role, agent, model, effort in roles:
         verdict, problems = judge_role(agent, model, effort, installed, listed.get(agent, ({}, None)),
-                                       flag_help, capability, worktree_mode)
-        row = {"role": role, "agent": agent, "model": model, "effort": effort, "verdict": verdict}
+                                       flag_help, capability)
+        row = {"role": role, "agent": agent, "model": model, "effort": effort, "verdict": verdict,
+               "start": "session" if model and agent in SESSION_HARNESSES else "worker-start"}
         report["roles"].append({**row, "problems": problems} if problems else row)
     return report
 
@@ -602,7 +613,6 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--check", nargs="*", action="extend", type=parse_role, metavar="ROLE=AGENT[:MODEL:EFFORT]")
     parser.add_argument("--environment", default="local")
     parser.add_argument("--worktree")
-    parser.add_argument("--worktree-mode", default="new-child")
     parser.add_argument("--orca", help="a workflow-pinned Orca executable")
     return parser.parse_args(argv)
 
@@ -611,7 +621,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     if args.check is not None:
         report = launch_check(args.orca or resolve_orca_cli(), args.check, args.environment,
-                              args.worktree, args.worktree_mode)
+                              args.worktree)
         json.dump(report, sys.stdout, separators=(",", ":"))
         sys.stdout.write("\n")
         return int(report["runtime"] != "ready" or any(row["verdict"] != "ok" for row in report["roles"]))

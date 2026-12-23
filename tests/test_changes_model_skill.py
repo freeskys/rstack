@@ -44,13 +44,14 @@ class ChangesModelSkillTest(unittest.TestCase):
         self.assertIn("set up, add, or change", BASE)
         self.assertIn("rstack-changes-model", BASE)
 
-    def test_opencode_start_is_verified_on_screen_with_a_recovery(self):
-        startup = SKILL.split("### OpenCode startup and recovery", 1)[1].split("\n## ", 1)[0]
-        self.assertIn("opencode run -m <provider/model> --format json", startup)
-        self.assertIn("the receipt can match while the session runs another model", startup)
-        self.assertIn("opencode --standalone -s <session-id>", startup)
-        self.assertIn("types the brief into the shell", startup)
-        self.assertIn("ended its turn without `worker_done`", startup)
+    def test_one_start_command_for_every_harness_with_a_recovery(self):
+        startup = SKILL.split("### Start and recover workers", 1)[1].split("\n## ", 1)[0]
+        for text in ("start_worker.py", "whatever its harness and model", "types the brief into the shell",
+                     "reading `.env` files, examples included", "Without an ID",
+                     "ended its turn without `worker_done`"):
+            self.assertIn(text, startup)
+        self.assertNotIn("OpenCode", startup)
+        self.assertIn("SKILL.md#start-and-recover-workers", ORCA)
 
     def test_start_brief_is_complete(self):
         self.assertIn("Put every constraint in the start brief", ORCA)
@@ -108,18 +109,9 @@ class ChangesModelSkillTest(unittest.TestCase):
         self.assertIn("DeepSeek V4.1 Flash 1214", SKILL)
         self.assertIn("OpenCode DeepSeek quick option", SKILL)
 
-    def test_opencode_launch_validation_expects_a_real_turn(self):
-        self.assertIn("--check --worktree-mode existing", SKILL)
-        self.assertIn("launch in an existing worktree", SKILL)
-        self.assertIn("unsent draft", SKILL)
+    def test_launch_validation_expects_a_real_turn(self):
+        self.assertIn("Create the worktree first", SKILL)
         self.assertIn("Verify the first reply or task progress separately", SKILL)
-        self.assertIn("OpenCode startup and recovery", SKILL)
-        self.assertIn("Connect an integration", SKILL)
-        self.assertIn("terminal list --worktree <selector> --include-visual-layouts --json", SKILL)
-        self.assertIn("worker terminal handle", SKILL)
-        self.assertIn("same Dispatch", SKILL)
-        self.assertIn("OpenCode startup and recovery", ORCA)
-        self.assertIn("first reply or task progress", ORCA)
 
     def test_catalog_loads_once_and_caches_the_next_run(self):
         self.assertIn("scripts/catalog.py", SKILL)

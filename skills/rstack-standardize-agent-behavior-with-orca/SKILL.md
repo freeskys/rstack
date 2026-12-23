@@ -54,7 +54,7 @@ Before each worker role's first dispatch, apply the Orca launch check in `rstack
 
 After each `worker-start`, compare `launch.requested` with `launch.effective` in its receipt (`--full --json`). If an explicit model or effort is absent from the effective options or differs, report it and ask the user before relying on that worker or dispatching more with that choice. For an approved no-override launch, report the effective values; there is no requested value to match.
 
-For OpenCode, follow [OpenCode startup and recovery](../rstack-changes-model/SKILL.md#opencode-startup-and-recovery). The receipt alone does not show which model is running. Check the model on the worker's screen, then verify the worker's first reply or task progress before counting it as started or launching a batch with that setup.
+Start workers with `start_worker.py` as described in [Start and recover workers](../rstack-changes-model/SKILL.md#start-and-recover-workers). It verifies the model on screen for harnesses whose receipt alone does not show which model is running. Verify the worker's first reply or task progress before counting it as started or launching a batch with that setup.
 
 If Orca reports a hook approval prompt, identify the blocked task and where the user can resolve it. Include the hook changes if the harness shows them. Follow Orca's receipt for the existing dispatch. Once the prompt is resolved, confirm that Orca delivered the brief before treating the worker as started. If the start expires, follow the documented recovery for that dispatch.
 

@@ -89,7 +89,8 @@ class LaunchCheckTest(unittest.TestCase):
             "execution=claude:absent:medium": "model is not listed",
             "execution=claude:m1:max": "does not support effort max",
             "execution=kilo:m1:medium": "does not accept --model",
-            "execution=opencode:m1:default": "existing worktree",
+            "execution=opencode:absent:default": "model is not listed",
+            "execution=opencode:m1:medium": "save default",
         }
         for role, reason in cases.items():
             with self.subTest(role=role):
@@ -98,13 +99,16 @@ class LaunchCheckTest(unittest.TestCase):
                 self.assertIn(reason, " ".join(out["roles"][0]["problems"]))
 
     def test_what_cannot_be_confirmed_is_unverified(self):
-        for role, extra in (("execution=claude:bare:medium", []),
-                            ("execution=opencode:m1:default", ["--worktree-mode", "current"])):
-            with self.subTest(role=role):
-                code, out = self.check(role, *extra)
-                self.assertEqual((code, out["roles"][0]["verdict"]), (1, "unverified"))
+        code, out = self.check("execution=claude:bare:medium")
+        self.assertEqual((code, out["roles"][0]["verdict"]), (1, "unverified"))
         self.world["help"] = "nothing useful"
         self.assertEqual(self.check("execution=claude:m1:medium")[1]["roles"][0]["verdict"], "unverified")
+
+    def test_a_session_harness_does_not_need_worker_start_to_take_the_model(self):
+        self.world.update(help="nothing useful", no_capability=["local"])
+        code, out = self.check("execution=opencode:m1:default")
+        self.assertEqual((code, out["roles"][0]["verdict"], out["roles"][0]["start"]), (0, "ok", "session"))
+        self.assertEqual(self.check("review=claude:m1:medium")[1]["roles"][0]["start"], "worker-start")
 
     def test_a_role_without_an_override_only_needs_the_harness(self):
         self.world["no_capability"] = ["local"]
