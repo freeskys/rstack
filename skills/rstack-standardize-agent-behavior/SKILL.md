@@ -23,7 +23,7 @@ Report static audit results, live skill discovery, launch compatibility, and end
 
 ## Optional unattended execution
 
-Use this profile only when the user or repository explicitly selects unattended execution. Otherwise keep the normal interactive workflow and its approval handoffs. Follow the selected environment's authorization and safety boundaries.
+Use this profile for background or queued work only when the user or repository explicitly selects it. The workflow defaults below govern authorized execution in both foreground and background runs. Follow the selected environment's authorization and safety boundaries.
 
 The repository may designate an approved GitHub issue as the source of truth for the spec and plan. Read its goal, design, scope, tasks, acceptance criteria, and verification; local documents or an approved conversation remain valid in other workflows. A queue label selects work; it is not evidence of human approval or a complete specification. Verify any configured approval and readiness criteria independently, and do not infer approval from filled fields.
 
@@ -33,12 +33,17 @@ For deployments that need a restricted write boundary, a separate gate holding w
 
 ## Workflow defaults
 
+- Before executing approved work, apply the [Docker Sandbox preflight](../rstack-sandbox/SKILL.md). Prefer a private local sandbox when ready for the selected harness. Use guarded host execution when the sandbox is unavailable and host execution is authorized.
+
+- Treat the approved spec and authorization to execute as the handoff. Own implementation, required checks, independent review, in-scope blocker fixes, and re-review through the authorized delivery point without routine human approvals. Resolve reversible decisions and recoverable failures independently. If work requires a material scope decision, unavailable capability, or authorization the agent lacks, preserve evidence and continue any independent work before reporting the blocker.
 - Follow the owner named in the routing table. If ownership is unclear, choose the applicable Superpowers skill first. Apply this fallback when proposing routing guidance.
 - Use the required core Ponytail skill. Deliver the smallest end-to-end change that meets the approved criteria and reuse existing entry points and tests. Keep work in one task when it can deliver the result on its own. Split only for independently testable results or a required dependency gate. A piece that only the next task can use, such as the backend half of one button, belongs in that task even when it has its own tests. Record unrelated ideas separately. Keep Ponytail's review and audit skills available on request.
 - Use the required RTK tool for routine shell output. Use `rtk bypass <command>` when exact output or full diagnostics are needed. Follow the repository's CodeGraph instructions and trace the path needed to deliver or verify the requested behavior. Widen the search only to resolve a concrete uncertainty.
 - Load the instructions for the active stage. Read each applicable guide once per session and follow references when the current step needs them. Use bounded tool output and keep full diagnostics available on demand. A read-only investigation ends with the findings and evidence. For a small, fully settled change in a repo that opts into the minimal design doc rule, implement the approved design directly as one task with the usual checks and review.
 
 ### Brief workers
+
+Agree on observable acceptance criteria during planning. For a small, settled change, capture them in the task brief. For a multi-task plan, record the overall outcome in the plan and give each task its own verifiable contribution. Carry those criteria through execution and review. Reopen them only when new evidence reveals a material decision about the approved outcome or scope.
 
 Start delegated tasks and independent reviews in a fresh context, using the harness's no-history option when available. Give the worker the approved goal, scope, relevant constraints, exact checkout or diff, verification criteria, and pointers to the spec or evidence it needs. Keep coordinator transcripts, unrelated plans, and full passing logs out of the brief. For continuation in a new context, use the model-switch handoff below. When only review remains, brief a read-only reviewer on the exact revision and outstanding findings and reuse applicable verification evidence. Follow the repository's rules for when checks must run again.
 

@@ -82,7 +82,7 @@ class OptionalWorkflowTest(unittest.TestCase):
 
     def test_orca_skill_gates_sandbox_use_and_keeps_guard_on_outside(self):
         section = ORCA.split('## Run workers in a Docker sandbox', 1)[1].split('\n## ', 1)[0]
-        for term in ('command -v sbx', 'rstack-sandbox', 'guard on', 'stays on'):
+        for term in ('detect-sbx.sh', 'sbx=ready', 'host fallback only where authorized', 'stays on'):
             self.assertIn(term, section)
 
 

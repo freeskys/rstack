@@ -60,7 +60,7 @@ If Orca reports a hook approval prompt, identify the blocked task and where the 
 
 ## Run workers in a Docker sandbox when `sbx` is installed
 
-Before the first `worker-start`, check `command -v sbx`. When it exists and `rstack-sandbox` is installed, follow that skill for the sandbox setup, the Git handoff and the destructive command guard. Otherwise run workers on the host with the guard on; if only the skill is missing, tell the user it is available from rstack. The guard stays on for the coordinator and for every worker outside a sandbox.
+Before the first `worker-start` on each execution host, run `rstack-sandbox/tools/detect-sbx.sh`. On `sbx=ready`, prefer the sandbox for supported harnesses and follow the skill for setup and Git handoff. Report unavailable sandbox prerequisites and use the host fallback only where authorized. The destructive command guard stays on for the coordinator and every worker outside a sandbox.
 
 ## Check the split before starting a Run
 
@@ -88,6 +88,8 @@ For a high-risk task, follow the base skill's [Settle risk cases before coding](
 
 Use a fresh reviewer thread for each initial task review. Dispatch the acceptance criteria and relevant constraints, base and head SHAs, changed paths, and the executor's verification evidence from the base skill. Give the reviewer enough repository access to inspect the diff and trace callers. Keep planning and executor transcripts and full passing logs out of the initial brief. For re-review, include the new diff and each blocking finding with the check that verifies its fix and the result. Preserve the review gates and vendor pairing required by the active workflow.
 
+Include the base skill's [finding triage](../rstack-standardize-agent-behavior/SKILL.md#triage-findings) in the reviewer brief so workers receive it. Ask for a verdict on the exact commit and the concrete failure and trigger for each blocker. Only Critical and High findings warrant a changes-needed verdict. A passing verdict can include deferred Medium and Low findings. Carry only outstanding blockers and regressions introduced by their fixes into re-review.
+
 When a task depends on reviewed changes, create its gate with `gate-create` before dispatching the prerequisite workers. Require an explicit passing verdict on the exact commit; a succeeded review Task is not one. A completed review can still request changes. Integrate every approved prerequisite commit into the dependent's starting ref. Resolve its gate only after the passing verdict and that ref are both in place. Launch from that ref with `--base-branch` for a new worktree, or confirm the existing checkout already contains the commits.
 
 ## Close the review loop
@@ -96,7 +98,9 @@ Use Orca's wake delivery as the completion signal. Once the launch receipt is ha
 
 Read each wake once and condense it: run the wake's `check` command and pipe it straight into `python3 "<directory-of-this-skill>/scripts/digest.py"` (plain `check` takes the mail, so never run it a second time to re-read). The digest prints one line per message: kind, Task, Dispatch, outcome, reviewed commit and verdict, or for a worker stopped at an approval prompt the command, its risk and whether every path stays inside the worker's scratchpad. Read the full message only for a verdict you must act on, a prompt marked `check paths`, or a message the digest cannot classify. Tell the user about a prompt only a person can answer in one line with the worker handle and the command.
 
-Use the base skill's criteria for blockers and completion. Use the whole-branch review to check integration across tasks and the final working tree. If a failed review is replaced under a different Task ID, record the old Task as superseded once Orca confirms its worker is settled, then link the replacement. Use the replacement's verdict to decide the gate. A superseded Task still displayed as blocked does not keep the run open.
+Use the whole-branch review to check the approved overall outcome, integration across tasks, and the final working tree. If the same blocker survives the active workflow's escalation, keep affected gates closed, record the evidence and decision needed in `work_state`, and report the blocker. Resume affected work once new evidence or a decision gives the executor a different next step.
+
+If a failed review is replaced under a different Task ID, record the old Task as superseded once Orca confirms its worker is settled, then link the replacement. Use the replacement's verdict to decide the gate. A superseded Task still displayed as blocked does not keep the run open.
 
 ## Resolve missing Orca skills
 

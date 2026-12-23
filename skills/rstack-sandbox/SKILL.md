@@ -1,20 +1,20 @@
 ---
 name: rstack-sandbox
-description: Use when explicitly invoked, when Orca workers should run in Docker Sandboxes, or when the user asks to run an agent or its commands in a Docker sandbox (sbx).
+description: Check and prefer local Docker Sandboxes (sbx) before executing approved work, with or without Orca.
 ---
 
 # Run agent work in a Docker sandbox
 
 Docker Sandboxes (`sbx`) run an agent in a microVM. The workflow below works with or without Orca. Orca is only one way to reach the sandbox; the setup, the Git handoff, the guard rule and the cleanup are the same.
 
-Run `tools/detect-sbx.sh` from this skill first. It prints `sbx=ready`, `sbx=unusable <reason>` or `sbx=absent`. On `sbx=unusable`, report the reason and ask whether to fix it or continue outside a sandbox. On `sbx=absent`, run on the host with the destructive command guard on. This skill covers local sandboxes only; cloud sandboxes use a different SSH setup and network policy.
+Before executing approved work, run `tools/detect-sbx.sh` on the intended execution host. It checks `sbx --version` and `sbx --no-input ls --quiet` (see Docker's [CLI](https://docs.docker.com/reference/cli/sbx/) and [list command](https://docs.docker.com/reference/cli/sbx/ls/) references). `sbx=ready` confirms the CLI and local list check, so prefer a private clone for supported harnesses. The sandbox still needs the task's launch prerequisites below. On `sbx=absent` or `sbx=unusable <reason>`, report the status and continue on the host with the destructive command guard on when host execution is authorized. If the task requires sandbox isolation, report the blocker and keep work that requires isolation paused. This skill covers local sandboxes only.
 
 ## Create the sandbox
 
-`sbx create` supports claude, codex, copilot, cursor, devin, docker-agent, droid, kiro, opencode and shell. Work for any other harness, such as Antigravity, Pi, Kilo or Grok, runs on the host with the guard on; tell the user. Create one sandbox per distinct harness, named `<run-name>-<harness>`. Work on the same harness shares it. Use a separate sandbox for a task that needs its own ports, services or packages, since worktrees in one sandbox share them.
+`sbx create` supports claude, codex, copilot, cursor, devin, docker-agent, droid, kiro, opencode and shell. Treat unsupported harnesses as unavailable and apply the authorized host fallback above. Create one sandbox per distinct harness, named `<run-name>-<harness>`. Work on the same harness shares it. Use a separate sandbox for a task that needs its own ports, services or packages, since worktrees in one sandbox share them. See Docker's [create command reference](https://docs.docker.com/reference/cli/sbx/create/).
 
 1. From the repo root, run `sbx create --clone --name <run-name>-<harness> <harness> .`. `--cpus 0`, the default, gives a sandbox every host CPU, so parallel sandboxes compete. When more than one will run at once, ask the user for `--cpus` and `--memory` values to add; the docs give no concurrency limit or sizing advice, so propose none. The agent works on a private clone and the host repo is mounted read-only. Do not point a sandbox at a host Git worktree: it cannot resolve the `.git` pointer and has no Git access. Drop `--clone` only if the user asks; a direct mount is read-write and edits the host working tree in place.
-2. Check `sbx secret ls` for the harness's credentials, and for any the tasks need such as a GitHub token. The sandbox proxy injects them into HTTP requests, so they never enter the sandbox. If one is missing, treat the sandbox as `unusable` and ask the user to store it.
+2. Check `sbx secret ls` for the harness's credentials, and for any the tasks need such as a GitHub token. The sandbox proxy injects them into HTTP requests, so they never enter the sandbox. If one is missing, treat the sandbox as `unusable` and apply the authorized host fallback above. If isolation is required, report which credential setup blocks the task.
 3. Network is deny-by-default. Ask which hosts the tasks need, such as package registries, and add them with `sbx policy allow network` scoped to this sandbox. Do not widen the global policy.
 4. The sandbox mounts the shared skills store read-only. Check `sbx skills ls` for the skills the agent needs, such as the Superpowers skills and, with Orca, `orchestration` and `orca-cli`. Keep the default mode; `readwrite` lets one sandbox change the skills every other sandbox loads, and `--skills=off` leaves the agent without them. Run `rtk --version` in the sandbox as the preflight does for every role host.
 

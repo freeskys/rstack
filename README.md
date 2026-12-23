@@ -19,13 +19,15 @@ Reuse existing installations. Ask before changing repository instructions.
    install option and ask before installing it.
 2. Install rstack-standardize-agent-behavior, rstack-changes-model,
    rstack-pr-handoff, rstack-sequence-diagram, rstack-minimal-design-docs, and
-   rstack-retrospective-memory from https://github.com/freeskys/rstack with
-   the Skills CLI. In orca mode, also install
-   rstack-standardize-agent-behavior-with-orca, and rstack-sandbox when sbx is installed.
+   rstack-retrospective-memory, and rstack-sandbox from https://github.com/freeskys/rstack
+   with the Skills CLI. In orca mode, also install rstack-standardize-agent-behavior-with-orca.
 3. Install Superpowers from https://github.com/obra/superpowers and core Ponytail from
    https://github.com/DietrichGebert/ponytail, using each agent's installer or the Skills CLI.
+   Install the required domain-modeling, codebase-design, retro, and writing-for-agents
+   skills from https://github.com/mattpocock/skills with their bundled references.
 4. In orca mode, install orca-cli and orchestration from https://github.com/stablyai/orca.
-5. Verify discovery. In base mode, run the global-only audit for the current agent.
+5. Verify the current agent or selected Orca agents can discover the installed skills.
+   In base mode, run the global-only audit for the current agent.
    In orca mode, run the Orca preflight and report installed skills, the static
    audit, and live runtime readiness separately. Report anything you cannot verify,
    including a permission dialog or a required restart.
@@ -74,9 +76,13 @@ After installing the skills, use `/name` in Claude Code or Kilo Code, `$name` in
 | [`/rstack-standardize-agent-behavior-with-orca`](skills/rstack-standardize-agent-behavior-with-orca/SKILL.md) | `$rstack-standardize-agent-behavior-with-orca` | Audits the base setup and Orca workflow, including runtime readiness for coordinating multi-task plans. |
 | [`/rstack-changes-model`](skills/rstack-changes-model/SKILL.md) | `$rstack-changes-model` | Lets you set up or change the harness, model, and effort for planning, execution, and review. |
 
-## Unattended workflows
+## Independent execution
 
-The interactive workflow remains the default. To opt in, tell the agent in a task prompt or define the policy in the target repository's `AGENTS.md`. An approved GitHub issue can serve as the spec and plan if the repository chooses it.
+Once the spec is approved and execution is authorized, the agent owns implementation, verification, blocking review fixes, and re-review through the authorized delivery point. The agent resolves reversible decisions and recoverable failures without routine approvals. If a material decision, required capability, or authorization is missing, the agent preserves the evidence, continues any independent work, and reports the blocker. Publication follows the authorization given with the task.
+
+### Background or queued work
+
+Opt in from the task prompt or the target repository's `AGENTS.md`. An approved GitHub issue can serve as the spec and plan if the repository chooses it.
 
 | Define | What to include |
 | --- | --- |
@@ -91,7 +97,7 @@ Audit reports distinguish static checks from live discovery, launch compatibilit
 
 ## Docker sandboxes
 
-[`rstack-sandbox`](skills/rstack-sandbox/SKILL.md) is optional and works with or without Orca. `tools/detect-sbx.sh` reports whether `sbx` is ready (`sbx=ready`, `sbx=unusable <reason>`, or `sbx=absent`). When it is, work that can run in a sandbox does, on a private `--clone` of the repository. Commits come back by `git fetch`, and the destructive command guard stays on for everything outside a sandbox. It covers local sandboxes only; see [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/).
+Run the [`rstack-sandbox` preflight](skills/rstack-sandbox/SKILL.md) before execution, with or without Orca. Its `tools/detect-sbx.sh` checks `sbx --version` and `sbx --no-input ls --quiet`, then reports `sbx=ready`, `sbx=unusable <reason>`, or `sbx=absent`. Prefer a private `--clone` for supported tasks when the sandbox is ready. Use the host fallback only when authorized, with the destructive command guard on. This workflow uses [local Docker Sandboxes](https://docs.docker.com/sandboxes-cli/get-started/).
 
 ## Optional workflow skills and rules
 
@@ -99,10 +105,22 @@ Audit reports distinguish static checks from live discovery, launch compatibilit
 | --- | --- | --- |
 | [`/rstack-modernize`](skills/rstack-modernize/SKILL.md) | `$rstack-modernize` | Assesses an existing PR and updates its branch when it still fits. |
 | [`/rstack-pr-handoff`](skills/rstack-pr-handoff/SKILL.md) | `$rstack-pr-handoff` | Implements an approved plan, gets independent review, and opens a PR for your merge. |
-| [`/rstack-sandbox`](skills/rstack-sandbox/SKILL.md) | `$rstack-sandbox` | Runs agent work, with or without Orca, in a Docker sandbox, and keeps the destructive command guard on outside one. |
 | [`/rstack-sequence-diagram`](skills/rstack-sequence-diagram/SKILL.md) | `$rstack-sequence-diagram` | Toggles sequence diagrams for specs and plans. |
 | [`/rstack-minimal-design-docs`](skills/rstack-minimal-design-docs/SKILL.md) | `$rstack-minimal-design-docs` | Toggles minimal design docs for small changes. |
 | [`/rstack-retrospective-memory`](skills/rstack-retrospective-memory/SKILL.md) | `$rstack-retrospective-memory` | Toggles retrospectives for completed plans. |
+
+## Required Matt Pocock skills
+
+Install these skills for both base and Orca workflows. Use each skill when its trigger applies within the existing workflow. Superpowers owns planning, execution, and review. Ponytail keeps changes scoped to the approved outcome, and RTK handles routine shell output. Keep decisions in the existing brief or plan and continue once the material uncertainty is resolved. Resolve reversible choices from the code, tests, or a small experiment. Ask only when an unresolved decision materially changes the outcome, scope, or authorization.
+
+| Skill | When to use it and what to deliver |
+| --- | --- |
+| [`domain-modeling`](https://github.com/mattpocock/skills/tree/main/skills/engineering/domain-modeling) | Use within planning when a domain term, state, or invariant would change behavior or an acceptance check. Use concrete examples and code to settle it. Update the glossary or record an ADR only when the decision warrants a durable record and the edit is in scope. |
+| [`codebase-design`](https://github.com/mattpocock/skills/tree/main/skills/engineering/codebase-design) | Use within planning for a material interface or module-boundary choice. Prefer the smallest design that covers the approved behavior and can be tested through its normal entry point. Keep unrelated refactoring outside the task. |
+| [`retro`](https://github.com/mattpocock/skills/tree/main/skills/engineering/retro) | Use after delivery when asked to investigate friction in a session. Report evidence-backed suggestions for future runs and reuse existing checks or guidance when possible. The completed-plan retrospective follows the repository's own rule. |
+| [`writing-for-agents`](https://github.com/mattpocock/skills/tree/main/skills/productivity/writing-for-agents) | Use as the writing reference called by `retro`. Superpowers writing-skills owns skill edits. |
+
+For issue intake, keep using the repository's approval and queue rules. Verify the claim, reuse resolved answers, and carry observable acceptance criteria into the existing task brief. An agent-ready label alone does not authorize implementation.
 
 ## License
 
