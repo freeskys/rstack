@@ -88,7 +88,21 @@ For a high-risk task, follow the base skill's [Settle risk cases before coding](
 
 Use a fresh reviewer thread for each initial task review. Dispatch the acceptance criteria and relevant constraints, base and head SHAs, changed paths, and the executor's verification evidence from the base skill. Give the reviewer enough repository access to inspect the diff and trace callers. Keep planning and executor transcripts and full passing logs out of the initial brief. For re-review, include the new diff and each blocking finding with the check that verifies its fix and the result. Preserve the review gates and vendor pairing required by the active workflow.
 
-Include the base skill's [finding triage](../rstack-standardize-agent-behavior/SKILL.md#triage-findings) in the reviewer brief so workers receive it. Ask for a verdict on the exact commit and the concrete failure and trigger for each blocker. Only Critical and High findings warrant a changes-needed verdict. A passing verdict can include deferred Medium and Low findings. Carry only outstanding blockers and regressions introduced by their fixes into re-review.
+Include the base skill's [finding triage](../rstack-standardize-agent-behavior/SKILL.md#triage-findings) in the reviewer brief so workers receive it. Ask for a verdict on the exact commit and the concrete failure and trigger for each blocker. Copy this line into every reviewer brief: "Only Critical and High findings lead to CHANGES NEEDED. With only Medium and Low findings the verdict is PASS, and you list them." Carry only outstanding blockers and regressions introduced by their fixes into re-review.
+
+Write a fix brief from the review, one item per finding, and send a follow-up fix list in the same form:
+
+```markdown
+# Fix round 1
+## Fix
+1. [Critical] <location, failure, and the check that proves the fix>
+2. [High] ...
+3. [Medium, user approved] ...
+## Deferred
+- [Low] ...
+```
+
+`## Fix` holds Critical and High findings, plus any the user chose. Everything else goes under `## Deferred` and on the deferred list. Start the worker with the [start command](../rstack-changes-model/SKILL.md#start-and-recover-workers), which refuses a fix brief with an item outside this rule.
 
 When a task depends on reviewed changes, create its gate with `gate-create` before dispatching the prerequisite workers. Require an explicit passing verdict on the exact commit; a succeeded review Task is not one. A completed review can still request changes. Integrate every approved prerequisite commit into the dependent's starting ref. Resolve its gate only after the passing verdict and that ref are both in place. Launch from that ref with `--base-branch` for a new worktree, or confirm the existing checkout already contains the commits.
 

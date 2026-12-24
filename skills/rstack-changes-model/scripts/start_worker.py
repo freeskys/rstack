@@ -4,6 +4,7 @@
 Most harnesses take the model from `worker-start`. Those in catalog.SESSION_HARNESSES can open on another
 model, so for them this creates a session on the model, opens it in a terminal, and sends the brief only
 after the screen shows that model. Everything after `--` goes to `worker-start` unchanged.
+A fix brief that carries a deferred finding the user did not approve is refused before anything starts.
 """
 from __future__ import annotations
 
@@ -20,6 +21,8 @@ from catalog import SESSION_HARNESSES, resolve_orca_cli  # noqa: E402
 
 CREATE_SECONDS = 120
 SCREEN_READS = 10
+FIX_BRIEF = re.compile(r"^#+ Fix(?:$| round\b| these\b| findings\b)", re.MULTILINE)
+FIX_ITEM = re.compile(r"\[(?:Critical|High|(?:Medium|Low), user approved)\] ")
 
 
 class StartError(Exception):
@@ -31,6 +34,21 @@ def run(argv: list[str], **options) -> subprocess.CompletedProcess[str]:
         return subprocess.run(argv, capture_output=True, text=True, stdin=subprocess.DEVNULL, **options)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise StartError(f"{argv[0]}: {error}") from error
+
+
+def check_fix_brief(rest: list[str]) -> None:
+    path = Path(rest[rest.index("--spec-file") + 1]) if "--spec-file" in rest[:-1] else None
+    text = path.read_text() if path and path.is_file() else ""
+    if not FIX_BRIEF.search(text):
+        return
+    section = re.search(r"^## Fix\b.*\n((?:(?!## ).*\n?)*)", text, re.MULTILINE)
+    items = re.findall(r"^(?:\d+\.|[-*]) +(.+)", section.group(1), re.MULTILINE) if section else []
+    if not items:
+        raise StartError("a fix brief lists its findings as items under '## Fix'")
+    refused = [item[:80] for item in items if not FIX_ITEM.match(item)]
+    if refused:
+        raise StartError("start each item with [Critical], [High], or, only when the user chose it, "
+                         f"[Medium, user approved] or [Low, user approved]; defer the rest: {'; '.join(refused)}")
 
 
 def create_session(harness: dict, model: str, worktree: Path) -> str:
@@ -79,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     harness = SESSION_HARNESSES.get(args.agent) if args.model else None
     started: dict = {}
     try:
+        check_fix_brief(rest)
         if harness:
             worktree = Path(args.worktree.removeprefix("path:"))
             if not worktree.is_dir():

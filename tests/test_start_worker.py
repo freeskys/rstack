@@ -43,17 +43,37 @@ class StartWorkerTest(unittest.TestCase):
             (self.root / name).chmod(0o755)
         self.calls_file = self.root / "calls"
 
-    def start(self, *args, worktree=None, **env):
+    def start(self, *args, worktree=None, brief="a b.md", **env):
         self.calls_file.write_text("")
         done = subprocess.run(
             [sys.executable, str(SCRIPT), "--orca", str(self.root / "orca"), "--pause", "0",
-             "--worktree", worktree or f"path:{self.tree}", *args, "--", "--run", "r1", "--spec-file", "a b.md"],
+             "--worktree", worktree or f"path:{self.tree}", *args, "--", "--run", "r1", "--spec-file", brief],
             capture_output=True, text=True,
             env={**os.environ, "PATH": f"{self.root}:{os.environ['PATH']}", "CALLS": str(self.calls_file),
                  "SCREEN": SCREEN, **env})
         self.assertEqual(done.stderr, "")
         calls = [json.loads(line) for line in self.calls_file.read_text().splitlines()]
         return done.returncode, json.loads(done.stdout.splitlines()[0]), calls
+
+    def test_a_fix_brief_carries_only_blockers_and_approved_items(self):
+        brief = self.root / "brief.md"
+        cases = {
+            "blockers": ("# Fix round 1\n## Fix\n1. [Critical] a\n   - detail\n2. [High] b\n## Checks\n- lint\n", None),
+            "approved": ("# Fix round 1\n## Fix\n- [High] a\n- [Low, user approved] b\n", None),
+            "medium": ("# Fix round 1\n## Fix\n1. [High] a\n2. [Medium] small one\n", "[Medium] small one"),
+            "unrated": ("## Fix these\n1. M4. name it\n", "M4. name it"),
+            "no list": ("# Fix round 2\nFix exactly these:\n1. [High] a\n", "## Fix"),
+            "empty list": ("# Fix round 2\n## Fix\nthe logo\n", "## Fix"),
+            "review": ("# Review 2: task 4, fix round 1\n1. Is it fixed?\n", None),
+            "task": ("# Fix the login page\n1. Sign in works.\n", None),
+        }
+        for name, (text, refused) in cases.items():
+            with self.subTest(name):
+                brief.write_text(text)
+                code, out, calls = self.start("--agent", "claude", "--model", "m", brief=str(brief))
+                self.assertEqual((code, len(calls)), (1, 0) if refused else (0, 1))
+                if refused:
+                    self.assertIn(refused, out["error"])
 
     def test_session_harness_gets_the_brief_after_the_screen_shows_the_model(self):
         code, out, calls = self.start("--agent", "opencode", "--model", "vendor/fast-model-v4.1-flash")

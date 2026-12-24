@@ -94,7 +94,7 @@ Rate every finding from a review, a test, or the work itself by its worst realis
 
 The reviewer gives each finding a severity, the failure it causes, and the conditions that trigger it. Rate by this table when another workflow uses different names. A finding with no concrete failure is Low. When harm that cannot be undone sits between two levels, choose the higher. The implementer cannot lower a severity; the reviewer or the user can, with a reason.
 
-Fix deferred findings only when the user asks. They do not hold up acceptance or start another fix or review round. Keep one deferred list where the repository tracks follow-up work, or in the plan, with the severity, location, failure, and trigger of each. Give the user the new entries in the completion report, so that they can choose any to fix.
+Fix deferred findings only when the user asks. This holds however small the fix is and however new or sensitive the code is. If you think one is worth fixing now, name it, its cost, and its benefit, and ask. They do not hold up acceptance or start another fix or review round. Keep one deferred list where the repository tracks follow-up work, or in the plan, with the severity, location, failure, and trigger of each. Give the user the new entries in the completion report, so that they can choose any to fix.
 
 Rate a deferred finding again when later work touches that code, makes the failure easier to reach, or enables the feature for real users. If it is now Critical or High, it must be fixed.
 

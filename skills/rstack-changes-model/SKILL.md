@@ -112,6 +112,8 @@ Start every worker with one command, whatever its harness and model:
 python3 "<directory-of-this-skill>/scripts/start_worker.py" --agent <harness> --model <model> --effort <effort> --worktree <selector> -- --run <run-id> --from <terminal> --spec-file <brief> --task-title <title>
 ```
 
+It refuses a fix brief whose `## Fix` items are not marked `[Critical]`, `[High]`, or approved by the user. Move a refused item to `## Deferred`; never relabel it to pass.
+
 Everything after `--` goes to `worker-start` unchanged. Add `--orca <executable>` for a workflow-pinned one.
 
 - **`start: worker-start`** in the launch check: the harness takes its model from `worker-start`, and the command passes it on.
