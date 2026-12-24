@@ -76,9 +76,22 @@ After installing the skills, use `/name` in Claude Code or Kilo Code, `$name` in
 | [`/rstack-standardize-agent-behavior-with-orca`](skills/rstack-standardize-agent-behavior-with-orca/SKILL.md) | `$rstack-standardize-agent-behavior-with-orca` | Audits the base setup and Orca workflow, including runtime readiness for coordinating multi-task plans. |
 | [`/rstack-changes-model`](skills/rstack-changes-model/SKILL.md) | `$rstack-changes-model` | Lets you set up or change the harness, model, and effort for planning, execution, and review. |
 
+## How a goal is delivered
+
+The aim is to deliver what the goal asks for, not a review without findings.
+
+1. **Plan:** each task gets a `Done when` list of 1 to 7 results and a priority. `Launch` tasks are built now. `Later` tasks wait until you choose them.
+2. **Build:** one worker per task, inside the files its brief allows.
+3. **Review:** a fresh reviewer answers fixed questions, and a script works out the severity and the verdict. Critical and High findings block. Medium and Low go on one deferred list. Problems older than the change stay outside it.
+4. **Fix once:** each fix needs a receipt that its test fails without it, or a reason for having none. The second review checks those fixes. After that you choose: ship, fix again, or postpone.
+5. **Accept:** the task counts as done when its review, changed files, and checks all pass for the same commit.
+6. **Finish:** decisions, deferred bugs, and your own steps go into one record for the feature.
+
+The skills hold the guidance, and scripts check the mechanical facts. A script cannot judge a design, or tell whether you really said the words quoted in a brief.
+
 ## Independent execution
 
-Once the spec is approved and execution is authorized, the agent owns implementation, verification, blocking review fixes, and re-review through the authorized delivery point. The agent resolves reversible decisions and recoverable failures without routine approvals. If a material decision, required capability, or authorization is missing, the agent preserves the evidence, continues any independent work, and reports the blocker. Publication follows the authorization given with the task.
+Once the spec is approved and execution is authorized, the agent owns implementation, verification, one round of blocking review fixes, and its re-review through the authorized delivery point. If something still blocks after that, the agent asks you to choose: ship, fix again, or postpone. The agent resolves reversible decisions and recoverable failures without routine approvals. If a material decision, required capability, or authorization is missing, the agent preserves the evidence, continues any independent work, and reports the blocker. Publication follows the authorization given with the task.
 
 ### Background or queued work
 
@@ -109,6 +122,13 @@ These skills work alone and inside the other workflows. They need `python3` and 
 | [`/rstack-proof`](skills/rstack-proof/SKILL.md) | `$rstack-proof` | Shows that a fix's tests fail without it, and whether an earlier check result still counts. |
 | [`/rstack-record`](skills/rstack-record/SKILL.md) | `$rstack-record` | Keeps one record per feature while the work goes on: decisions, known bugs, your checklist, and what nobody checked. |
 | [`/rstack-finish`](skills/rstack-finish/SKILL.md) | `$rstack-finish` | Closes the record when the whole goal is done, and refuses while something is still open. |
+
+Two other skills bring scripts that rely on these. In Orca workflows they run at the start and the end of each task:
+
+| Script | What it refuses |
+| --- | --- |
+| [`start_worker.py`](skills/rstack-changes-model/SKILL.md#start-and-recover-workers) | An incomplete brief, a fix list that differs from the triage, and a review round that starts the count again. |
+| [`gate_resolve.py`](skills/rstack-standardize-agent-behavior-with-orca/SKILL.md) | Accepting a task whose review, changed files, or checks do not pass for the exact commit. |
 
 ## Optional workflow skills and rules
 
