@@ -57,6 +57,17 @@ class ScopeCheckTest(Repo):
         code, out = run("scope_check.py", "--base", self.base, "--head", head, "--forbid", ".github/workflows/*", cwd=self.dir)
         self.assertEqual(code, 0, out)
 
+    def test_a_path_outside_the_allowed_ones_fails_and_is_named(self):
+        self.commit("src/x.go")
+        head = self.commit("docs/x.md")
+        args = ("--base", self.base, "--head", head, "--allow", "src/*")
+        code, out = run("scope_check.py", *args, cwd=self.dir)
+        self.assertEqual(code, 1, out)
+        self.assertIn("NOT ALLOWED docs/x.md", out)
+        self.assertNotIn("src/x.go", out)
+        self.assertEqual(run("scope_check.py", *args, "--allow", "docs/*", cwd=self.dir)[0], 0)
+        self.assertEqual(run("scope_check.py", *args[:4], cwd=self.dir)[0], 2)
+
 
 class MergeGatesTest(Repo):
     def test_runs_every_gate_and_fails_on_any_failure(self):
@@ -91,6 +102,15 @@ class MergeGatesTest(Repo):
         self.assertEqual(code, 1)
         self.assertIn("OUT OF DATE ok", out)
 
+    def test_a_receipt_can_be_checked_for_a_named_commit(self):
+        head = self.git("rev-parse", "HEAD").strip()
+        self.gates("--receipt", "r.json", text="ok: true\n")
+        self.commit("b.txt")
+        self.write("a.txt", "edited")
+        self.assertEqual(self.gates("--check", "r.json", "--commit", head, text="ok: true\n"), (0, "CURRENT ok\n"))
+        self.assertIn("OUT OF DATE ok", self.gates("--check", "r.json", "--commit", "HEAD", text="ok: true\n")[1])
+        self.assertEqual(self.gates("--check", "r.json", "--commit", head, text="# none\n")[0], 1)
+
     def test_a_failed_gate_never_becomes_current(self):
         self.assertEqual(self.gates("--receipt", "r.json", text="bad: false\n")[0], 1)
         code, out = self.gates("--check", "r.json", text="bad: false\n")
@@ -124,9 +144,27 @@ class GateResolveTest(Repo):
         self.write(name, json.dumps([{"id": f"F{n}", "title": "t", "location": "a:1", "harm": harm, "trigger": "normal", "run": run, **more}
                                      for n, harm in enumerate(harms)]))
 
-    def resolve(self, commit, into, *extra):
+    def resolve(self, commit, into, *extra, files="*.txt", tree=None):
+        self.write("brief.md", f"# Task\nStart: {self.base}\nFiles: src/*, {files}\n")
+        self.write("gates.txt", "ok: true\n")
+        found = subprocess.run(["git", "rev-parse", f"{commit}^{{tree}}"], cwd=self.dir, capture_output=True, text=True).stdout.strip()
+        self.write("r.json", json.dumps({"ok": {"command": "true", "exit": 0, "seconds": 0, "tree": tree or found}}))
         return run("gate_resolve.py", "--gate", "gate_1", "--findings", "f.json", "--commit", commit, "--into", into, "--dry-run",
-                   *extra, cwd=self.dir)
+                   "--brief", "brief.md", "--gates", "gates.txt", "--receipt", "r.json", *extra, cwd=self.dir)
+
+    def test_scope_and_checks_are_part_of_the_gate(self):
+        head = self.commit("b.txt")
+        self.findings()
+        code, out = self.resolve(head, "HEAD", files="docs/*")
+        self.assertEqual(code, 1, out)
+        self.assertIn("NOT ALLOWED b.txt", out)
+        code, out = self.resolve(head, "HEAD", tree="0" * 40)
+        self.assertEqual(code, 1, out)
+        self.assertIn("OUT OF DATE ok", out)
+        self.write("empty.md", "# Task\n")
+        code, out = self.resolve(head, "HEAD", "--brief", "empty.md")
+        self.assertEqual(code, 1, out)
+        self.assertIn("Start:", out)
 
     def test_an_integrated_commit_without_blockers_would_resolve(self):
         head = self.commit("b.txt")

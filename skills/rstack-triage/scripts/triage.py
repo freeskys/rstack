@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from fnmatch import fnmatch
 from pathlib import Path
@@ -51,7 +52,8 @@ def questions() -> str:
     lines += ["", "`trigger`: what must happen first. Answer as if every unfinished feature were switched on."]
     lines += [f"- `{name}`: {text}." for name, text in TRIGGERS.items()]
     lines += ["", "Proof: `run` with the `command` you ran and the `output` that shows the failure. For `requirement`, `quote` "
-              "the requirement instead. Leave the proof out when you only read the code.", "",
+              "the requirement instead, and add `source` with the path of the file it stands in: a `## Done when` list or the "
+              "repository's rules. A fix list is not a requirement. Leave the proof out when you only read the code.", "",
               "Write a JSON list to the findings file you were given:",
               '[{"id": "F1", "title": "...", "location": "path:line", "harm": "...", "trigger": "...", '
               '"run": {"command": "...", "output": "..."}}]',
@@ -62,7 +64,8 @@ def questions() -> str:
               'work again. Add `"from_fix": {"command": "...", "output": "..."}` to a new finding when a run on the commit before the '
               "fix shows that it worked there.", "",
               "Copy each finding of the earlier review with the same id, except those already `fixed`. Add "
-              '`"fixed": {"command": "...", "output": "..."}` when a run shows that the failure is gone. If a harm, trigger, '
+              '`"fixed": {"command": "...", "output": "...", "receipt": "<path>"}` when a run shows that the failure is gone. The receipt '
+              "is the one your brief names for that finding; without one, write `no_receipt` with the reason. If a harm, trigger, "
               "or proof differs, add `changed` with the new fact."]
     return "\n".join(lines)
 
@@ -99,6 +102,37 @@ def check(findings: list[dict], previous: list[dict]) -> None:
     lost = [name for name, old in before.items() if name not in seen and "fixed" not in old]
     if lost:
         raise ValueError(f"findings of the earlier review are missing: {', '.join(lost)}; copy them, with `fixed` where a run shows it")
+
+
+def requirements(path: Path) -> str:
+    """The part of a file that can hold a requirement: of a brief, only what the task must do."""
+    text = path.read_text()
+    goals = re.findall(r"^## Done when\b.*\n((?:(?!##? ).*\n?)*)", text, re.MULTILINE)
+    return "\n".join(goals) if goals or re.match(r"# (?:Fix|Review|Task)\b", text) else text
+
+
+def check_evidence(findings: list[dict]) -> None:
+    """Read the files the findings point to. Not part of `load`: a record can outlive them."""
+    def words(text: str) -> str:
+        return f" {re.sub(r'[^a-z0-9]+', ' ', text.lower()).strip()} "
+
+    for item in findings:
+        name = item["id"]
+        if "fixed" in item:
+            receipt = item["fixed"].get("receipt")
+            if not receipt and not item["fixed"].get("no_receipt"):
+                raise ValueError(f"{name}: fixed needs the receipt of prove_fix.py, or no_receipt with the reason")
+            result = json.loads(Path(receipt).read_text())["result"] if receipt else "PROVED"
+            if result != "PROVED":
+                raise ValueError(f"{name}: the receipt {receipt} says {result}")
+        elif item["harm"] == "requirement":
+            if not item.get("source"):
+                raise ValueError(f"{name}: harm requirement needs source, the file its quote stands in")
+            quote = words(item["quote"])
+            if len(quote.split()) < 3:
+                raise ValueError(f"{name}: quote at least three words of the requirement")
+            if quote not in words(requirements(Path(item["source"]))):
+                raise ValueError(f"{name}: the quote is not in a requirement of {item['source']}")
 
 
 def ran(proof: object) -> bool:
@@ -162,6 +196,7 @@ def main() -> int:
         parser.error("name a findings file or use --questions")
     try:
         parts = load(args.findings, args.previous, args.policy)
+        check_evidence(json.loads(args.findings.read_text()))
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"triage: {error}", file=sys.stderr)
         return 2

@@ -5,7 +5,8 @@ Most harnesses take the model from `worker-start`. Those in catalog.SESSION_HARN
 model, so for them this creates a session on the model, opens it in a terminal, and sends the brief only
 after the screen shows that model. Everything after `--` goes to `worker-start` unchanged.
 A fix brief whose items differ from the triage of its findings file is refused before anything starts, and so is
-a later review of a fix that has neither a `prove_fix.py` receipt nor a reason for having none.
+a later review of a fix that has neither a `prove_fix.py` receipt nor a reason for having none. A task brief needs
+its goal, start commit, allowed files and priority. The findings files already saved show which round is next.
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ TRIAGE = Path(__file__).resolve().parents[2] / "rstack-triage/scripts/triage.py"
 
 CREATE_SECONDS = 120
 SCREEN_READS = 10
+MOST_GOALS = 7
 REVIEW_BRIEF = re.compile(r"\A# Review\b")
 FIX_BRIEF = re.compile(r"^#+ Fix(?:$| round\b| these\b| findings\b)", re.MULTILINE)
 
@@ -43,6 +45,42 @@ def fix_items(text: str) -> set[str]:
     part = re.search(r"^## Fix\b.*\n((?:(?!## ).*\n?)*)", text, re.MULTILINE)
     items = re.findall(r"^(?:\d+\.|[-*]) +(.+)", part.group(1), re.MULTILINE) if part else []
     return {re.split(r":| \(", item, maxsplit=1)[0].strip() for item in items}
+
+
+def check_goals(text: str) -> None:
+    part = re.search(r"^## Done when\b.*\n((?:\s*\n|[ \t]+\S.*\n?|(?:\d+\.|[-*]) +\S.*\n?)*)", text, re.MULTILINE)
+    goals = re.findall(r"^(?:\d+\.|[-*]) ", part.group(1), re.MULTILINE) if part else []
+    if not 1 <= len(goals) <= MOST_GOALS:
+        raise StartError(f"a brief lists what the task must do under '## Done when', in 1 to {MOST_GOALS} items; it has {len(goals)}")
+
+
+def check_task(text: str) -> None:
+    check_goals(text)
+    for line, value in (("Start: <full commit>", r"[0-9a-f]{40}"), ("Files: <glob>, <glob>", r"\S.*"),
+                        ("Priority: Launch' or 'Priority: Later", r"(?:Launch|Later)")):
+        if not re.search(rf"^{line.split(':')[0]}:[ \t]*{value}[ \t]*$", text, re.MULTILINE):
+            raise StartError(f"a task brief needs a line '{line}'")
+    if re.search(r"^Priority:[ \t]*Later", text, re.MULTILINE) and not re.search(r"^User chose:[ \t]*\S", text, re.MULTILINE):
+        raise StartError("this task is for later: ask the user, and add their words in a line 'User chose: <words>'")
+
+
+def check_round(files: dict[str, str], number: int, review: bool) -> None:
+    """The saved findings files say which round this is, so that a new title cannot start the count again."""
+    path = Path(files["Findings"])
+    name = re.fullmatch(r"(.*?)(\d+)", path.stem)
+    if not name or int(name.group(2)) != number:
+        raise StartError(f"round {number} uses a findings file that ends in its number, such as <task>-{number}.json, not {path.name}")
+    pattern = re.compile(rf"{re.escape(name.group(1))}(\d+){re.escape(path.suffix)}")
+    saved = [int(found.group(1)) for item in (path.parent.iterdir() if path.parent.is_dir() else ())
+             if (found := pattern.fullmatch(item.name))]
+    last = max(saved, default=0)
+    if review and last >= number:
+        raise StartError(f"the findings of review {last} are already saved: the next review is round {last + 1}")
+    if last > number:
+        raise StartError(f"a later review is saved in {name.group(1)}{last}{path.suffix}: write the fix brief from that one")
+    before = path.with_name(f"{name.group(1)}{number - 1}{path.suffix}")
+    if number > 1 and Path(files["Previous"]).resolve() != before.resolve():
+        raise StartError(f"the review before round {number} is in {before}, not {files['Previous']}")
 
 
 def check_proofs(text: str, previous: str) -> None:
@@ -80,21 +118,26 @@ def check_brief(rest: list[str]) -> None:
     path = Path(rest[rest.index("--spec-file") + 1]) if "--spec-file" in rest[:-1] else None
     text = path.read_text() if path and path.is_file() else ""
     review = REVIEW_BRIEF.search(text)
+    if not text or text.startswith("# Read-only"):
+        return
     if not review and not FIX_BRIEF.search(text):
+        check_task(text)
         return
     files = dict(re.findall(r"^(Findings|Previous): *(.+?) *$", text, re.MULTILINE))
     if "Findings" not in files:
         raise StartError("a review or fix brief names its findings file in a line 'Findings: <path>'")
     later = re.search(r"\A# (?:Review|Fix round) (\d+)", text)
-    if later and int(later.group(1)) > 1 and "Previous" not in files:
+    if not later:
+        raise StartError("the first line is '# Review <number>' or '# Fix round <number>'")
+    number = int(later.group(1))
+    if number > 1 and "Previous" not in files:
         raise StartError("a later round names the findings file of the review before it in a line 'Previous: <path>'")
-    number = int(later.group(1)) if later else 1
+    check_round(files, number, bool(review))
     if number > (2 if review else 1) and not re.search(r"^User chose: *\S", text, re.MULTILINE):
         raise StartError("the one fix round and its review are used up: ask the user to ship, fix, or postpone, "
                          "and add their words in a line 'User chose: <words>'")
     if review:
-        if not re.search(r"^## Done when\b.*\n\s*(?:\d+\.|[-*]) +\S", text, re.MULTILINE):
-            raise StartError("a review brief lists what the task must do under '## Done when'")
+        check_goals(text)
         questions = run([sys.executable, str(TRIAGE), "--questions"]).stdout.strip()
         if not questions or questions not in text:
             raise StartError(f"a review brief contains the output of: python3 {TRIAGE} --questions")

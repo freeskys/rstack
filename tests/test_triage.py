@@ -8,6 +8,7 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "skills/rstack-triage/scripts/triage.py"
 RUN = {"command": "make check", "output": "row missing"}
+FIXED = {**RUN, "no_receipt": "docs only"}
 
 
 def finding(id="F1", harm="degraded", trigger="normal", **more):
@@ -58,8 +59,34 @@ class TriageTest(unittest.TestCase):
     def test_a_requirement_needs_its_quote(self):
         broken = finding(harm="requirement")
         self.assertIn("quote", self.triage([broken])[2])
-        out = self.triage([{**broken, "quote": "Every write asks for a reason", "run": None}])[1]
-        self.assertIn("[High] F1", out)
+        quoted = {**broken, "quote": "every write asks for a reason", "run": None}
+        self.assertIn("source", self.triage([quoted])[2])
+        rules = self.root / "AGENTS.md"
+        rules.write_text("# Rules\n\n- Every write\n  asks for a **reason**.\n")
+        self.assertIn("[High] F1", self.triage([{**quoted, "source": "AGENTS.md"}])[1])
+        self.assertIn("not in", self.triage([{**quoted, "quote": "every read asks for a reason", "source": "AGENTS.md"}])[2])
+        self.assertIn("three words", self.triage([{**quoted, "quote": "a reason", "source": "AGENTS.md"}])[2])
+        self.assertIn("no-such.md", self.triage([{**quoted, "source": "no-such.md"}])[2])
+        self.assertEqual(self.triage([{**quoted, "fixed": FIXED}])[0], 0)
+
+    def test_a_fix_names_its_receipt_or_a_reason(self):
+        for name, result in (("good.json", "PROVED"), ("weak.json", "NOT PROVED")):
+            self.write(name, {"result": result})
+        for proof, error in (({}, "receipt"), ({"receipt": "good.json"}, None), ({"receipt": "weak.json"}, "NOT PROVED"),
+                             ({"receipt": "lost.json"}, "lost.json"), ({"no_receipt": "docs only"}, None)):
+            with self.subTest(proof):
+                code, _, stderr = self.triage([finding(fixed={**RUN, **proof})])
+                self.assertEqual(code, 2 if error else 0, stderr)
+                self.assertIn(error or "", stderr)
+
+    def test_a_fix_brief_is_not_a_requirement(self):
+        quoted = finding(harm="requirement", quote="every write asks for a reason", source="brief.md")
+        for text, code in (("# Fix round 2\n## Fix\n1. [High] F0: every write asks for a reason\n", 2),
+                           ("# Fix round 2\n## Done when\n- Every write asks for a reason.\n## Fix\n1. x\n", 0),
+                           ("# Task: writes\nEvery write asks for a reason.\n## Done when\n- It saves.\n", 2)):
+            (self.root / "brief.md").write_text(text)
+            with self.subTest(text):
+                self.assertEqual(self.triage([quoted])[0], code)
 
     def test_without_proof_severe_harm_goes_to_the_user_and_the_rest_is_low(self):
         out = self.triage([finding(harm="security", run=None)])[1]
@@ -101,7 +128,7 @@ class TriageTest(unittest.TestCase):
         self.assertIn("M", err)
         unproven = [finding("H", "blocked", run=None), finding("M")]
         self.assertIn("changed", self.triage(unproven, "--previous", old)[2])
-        fixed = [finding("H", "blocked", fixed=RUN), finding("M")]
+        fixed = [finding("H", "blocked", fixed=FIXED), finding("M")]
         out = self.triage(fixed, "--previous", old)[1]
         self.assertTrue(out.startswith("Verdict: PASS"))
         self.assertNotIn("## Fix\n", out)
@@ -112,10 +139,10 @@ class TriageTest(unittest.TestCase):
 
     def test_what_a_later_review_finds_blocks_only_when_a_fix_caused_it_or_it_is_security(self):
         old = self.write("old.json", [finding("H", "blocked")])
-        fixed = finding("H", "blocked", fixed=RUN)
+        fixed = finding("H", "blocked", fixed=FIXED)
         for harm in ("blocked", "requirement", "money"):
             with self.subTest(harm):
-                late = finding("N", harm, quote="the rule")
+                late = finding("N", harm, quote="every write asks for a reason", source=self.write("rules.md", "every write asks for a reason"))
                 out = self.triage([fixed, late], "--previous", old)[1]
                 self.assertTrue(out.startswith("Verdict: DECISION NEEDED"))
                 self.assertIn("## Decide\n1. [High] N" if harm != "money" else "## Decide\n1. [Critical] N", out)

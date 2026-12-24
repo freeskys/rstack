@@ -112,6 +112,10 @@ Start every worker with one command, whatever its harness and model:
 python3 "<directory-of-this-skill>/scripts/start_worker.py" --agent <harness> --model <model> --effort <effort> --worktree <selector> -- --run <run-id> --from <terminal> --spec-file <brief> --task-title <title>
 ```
 
+A task brief needs the lines `Start: <full start commit>`, `Files: <glob>, <glob>`, and `Priority: Launch` or `Priority: Later`, and a `## Done when` list of 1 to 7 results someone can check. `Files:` lists every path the task may change, tests included. A `Later` task also needs `User chose: <their words>`. A brief that changes nothing starts with `# Read-only` instead.
+
+Number the findings files of one task `<task>-1.json`, `<task>-2.json`, and so on, and keep them: the command counts the rounds from them, not from the title.
+
 It refuses a fix brief whose `## Fix` items differ from the [triage](../rstack-triage/SKILL.md) of the findings file it names, a review brief without the triage questions or a `## Done when` list, and a later round that does not name the earlier findings file. A review after fixes also names the full commit in a line `Commit: <sha>`, and for every finding that was due a line `Proof <ID>: <receipt>` from [prove_fix.py](../rstack-proof/SKILL.md) or `No proof <ID>: <reason>`. A receipt that is not `PROVED`, is for another commit, or repeats another finding's test command is refused. From fix round 2 and review 3 the brief needs a line `User chose: <their words>`, and that fix brief also the lines `Last round failed because:` and `Different now:`. For a harness that needs a session first, it also submits a brief that was left in the input box; `"submitted": false` means the worker exists but is not working, so look at its terminal.
 
 Everything after `--` goes to `worker-start` unchanged. Add `--orca <executable>` for a workflow-pinned one.
