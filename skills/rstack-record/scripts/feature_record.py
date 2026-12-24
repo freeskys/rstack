@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""Write or check the record of a finished feature.
+"""Keep the record of a feature: add entries while the work goes on, then close and check it.
 
+    feature_record.py <record.md> --add <section> "<entry>" ...
     feature_record.py <record.md> --findings <area>=<file> ... [--plan <file> ...] [--checklist <file> ...] [--check]
+
+`--add` puts one entry in "Decisions", "Known bugs", "Your checklist", or "Not checked", starts the record when there is
+none, and refuses an entry in the wrong form. The record says "In progress" until it is closed with `--findings`.
 
 `--findings` is the last findings file of a review, `--plan` a plan the goal had, `--checklist` a document with
 steps for a person. Without `--check` the script writes the parts it can work out: the commit, the known bugs (the
@@ -27,6 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "rstack-triage/scri
 from triage import LEVELS, load  # noqa: E402
 
 SECTIONS = ("What it does", "Decisions", "Known bugs", "Your checklist", "Not checked")
+IN_PROGRESS = "> In progress: decisions and open points so far."
 
 
 def block(name: str, body: str) -> str:
@@ -97,6 +102,7 @@ def gaps(text: str, expected: list[str], approved: dict[str, str]) -> list[str]:
     parts = {name: re.sub(r"<!--.*?-->", "", body).strip() for name, body in parts.items()}
     found = [f"{name}: missing section" for name in SECTIONS if name not in parts]
     found += [f"{name}: empty; write 'None.' when that is true" for name in SECTIONS if parts.get(name) == ""]
+    found += ["in progress: close it by running this with --findings"] if IN_PROGRESS in text else []
     found += [f"{part.split()[1]}: out of date; run this without --check" for part in expected if part not in text]
     for name, needed in (("Decisions", "Why:"), ("Your checklist", "Done when:")):
         for entry in re.split(r"\n(?=- )", parts.get(name, "")):
@@ -112,11 +118,45 @@ def gaps(text: str, expected: list[str], approved: dict[str, str]) -> list[str]:
     return found
 
 
+def entry_line(section: str, entry: str) -> str:
+    entry = " ".join(entry.split())
+    if not entry:
+        raise ValueError(f"{section}: the entry is empty")
+    if section == "Decisions":
+        if not re.match(r"[\w -]{1,40}: ", entry) or not re.search(r"Why:\s*\S", entry):
+            raise ValueError("Decisions: write '<who decided>: <decision>. Why: <reason>.'")
+        return f"- {date.today()}, {entry}"
+    if section == "Known bugs":
+        if not re.match(rf"\[({'|'.join(LEVELS)})\] \S", entry):
+            raise ValueError(f"Known bugs: start with the severity, one of {', '.join(f'[{level}]' for level in LEVELS)}")
+    elif section == "Your checklist":
+        if not re.search(r"Done when:\s*\S", entry):
+            raise ValueError("Your checklist: write '<action and place>. Done when: <what they can see>.'")
+        return f"- [ ] {entry}"
+    elif section != "Not checked":
+        raise ValueError(f"--add takes {', '.join(SECTIONS[1:])}, not {section}")
+    return f"- {entry}"
+
+
+def add(text: str, section: str, line: str) -> str:
+    found = re.search(rf"^## {section} *\n((?:(?!## ).*(?:\n|\Z))*)", text, re.MULTILINE)
+    if not found:
+        raise ValueError(f"the record has no section {section}")
+    body = found[1].strip()
+    undated = [re.sub(r"^- \d{4}-\d\d-\d\d, ", "- ", old) for old in (*body.splitlines(), line)]
+    if undated[-1] in undated[:-1]:
+        return text
+    body = re.sub(r"(?:^|\n)None\.$", "", body)
+    joint = "\n" if body.rsplit("\n", 1)[-1].startswith("- ") else "\n\n"
+    after = "\n" if text[found.end():] else ""
+    return f"{text[:found.start(1)]}\n{(body + joint).lstrip()}{line}\n{after}{text[found.end():]}"
+
+
 def new_record(record: Path, approved: dict[str, str]) -> str:
     filled = {"Known bugs": block("known-bugs", ""), "Your checklist": block("checklists", ""),
               "Decisions": "\n".join(f"- {name}: {words} Why:" for name, words in approved.items())}
     sections = "".join(f"\n## {name}\n" + (f"\n{filled[name]}\n" if filled.get(name) else "") for name in SECTIONS)
-    return f"# {record.stem.replace('-', ' ').capitalize()}\n\n{block('commit', '')}\n{sections}"
+    return f"# {record.stem.replace('-', ' ').capitalize()}\n\n{block('commit', IN_PROGRESS)}\n{sections}"
 
 
 def put(text: str, name: str, body: str) -> str:
@@ -129,12 +169,23 @@ def put(text: str, name: str, body: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("record", type=Path)
+    parser.add_argument("--add", action="append", default=[], nargs=2, metavar=("SECTION", "ENTRY"))
     parser.add_argument("--findings", action="append", default=[], metavar="AREA=FILE")
     parser.add_argument("--plan", action="append", default=[], type=Path)
     parser.add_argument("--checklist", action="append", default=[], type=Path)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     try:
+        if args.add:
+            if args.check or args.findings or args.plan or args.checklist:
+                raise ValueError("--add stands alone; close the record in a separate run")
+            text = args.record.read_text() if args.record.is_file() else new_record(args.record, {})
+            for section, entry in args.add:
+                text = add(text, section, entry_line(section, entry))
+            args.record.parent.mkdir(parents=True, exist_ok=True)
+            args.record.write_text(text)
+            print(f"added to {args.record}")
+            return 0
         if args.check and not args.record.is_file():
             raise ValueError(f"no record at {args.record}")
         if not args.check and not args.findings:

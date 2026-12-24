@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "skills/rstack-finish/scripts/feature_record.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "skills/rstack-record/scripts/feature_record.py"
 RUN = {"command": "make check", "output": "wrong"}
 
 
@@ -55,6 +55,42 @@ class FeatureRecordTest(unittest.TestCase):
         web = self.findings("web", finding("F1", "security", before=RUN))
         self.assertEqual(self.call("--findings", web)[0], 0)
         self.assertRegex(self.record.read_text(), r"- \[Critical\] web F1: .*, there before this change\n")
+
+    def test_entries_are_added_while_the_work_goes_on(self):
+        self.assertEqual(self.call("--add", "Decisions", "user: no guests. Why: cost.")[0], 0)
+        self.assertEqual(self.call("--add", "Known bugs", "[High] old zip flaw (export.py), there before this change",
+                                   "--add", "Your checklist", "Add the DNS record. Done when: the page opens.")[0], 0)
+        self.call("--add", "Known bugs", "[High] old zip flaw (export.py), there before this change")
+        text = self.record.read_text()
+        self.assertRegex(text, r"## Decisions\n\n- \d{4}-\d\d-\d\d, user: no guests\. Why: cost\.\n\n## Known bugs")
+        self.assertEqual(text.count("- [High] old zip flaw (export.py), there before this change\n"), 1)
+        self.assertIn("- [ ] Add the DNS record. Done when: the page opens.\n\n## Not checked", text)
+        self.assertIn("> In progress", text)
+        self.assertIn("in progress", self.call("--check")[1])
+        web = self.findings("web", finding("F1"))
+        self.assertEqual(self.call("--findings", web)[0], 0)
+        closed = self.record.read_text()
+        self.assertNotIn("> In progress", closed)
+        self.assertLess(closed.index("web F1"), closed.index("old zip flaw"))
+        self.assertIn("no guests", closed)
+
+    def test_an_added_entry_replaces_none_and_keeps_what_people_wrote(self):
+        self.call("--findings", self.findings("web"))
+        self.fill()
+        self.call("--add", "Not checked", "A real browser.", "--add", "Not checked", "A real")
+        text = self.record.read_text()
+        self.assertTrue(text.endswith("## Not checked\n\n- A real browser.\n- A real\n"), text)
+        self.assertIn("Staff sign in.", text)
+
+    def test_an_added_entry_in_the_wrong_form_changes_nothing(self):
+        for section, entry, word in (("Decisions", "user: no guests", "Why:"), ("Decisions", "no guests. Why: cost.", "who decided"),
+                                     ("Known bugs", "the logo is blurred", "severity"), ("Your checklist", "Add DNS", "Done when:"),
+                                     ("Bugs", "x", "Known bugs"), ("Not checked", " ", "empty")):
+            with self.subTest(section=section, entry=entry):
+                code, out = self.call("--add", section, entry)
+                self.assertEqual((code, self.record.exists()), (2, False))
+                self.assertIn(word, out)
+        self.assertEqual(self.call("--add", "Not checked", "x", "--findings", self.findings("web"))[0], 2)
 
     def test_an_update_changes_only_the_generated_bugs(self):
         self.call("--findings", self.findings("web", finding("F1"), finding("F2")))

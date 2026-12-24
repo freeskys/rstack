@@ -19,7 +19,7 @@ Reuse existing installations. Ask before changing repository instructions.
    install option and ask before installing it.
 2. Install rstack-standardize-agent-behavior, rstack-changes-model,
    rstack-pr-handoff, rstack-sequence-diagram, rstack-minimal-design-docs, and
-   rstack-retrospective-memory, rstack-sandbox, rstack-triage, rstack-proof, and rstack-finish from https://github.com/freeskys/rstack
+   rstack-retrospective-memory, rstack-sandbox, rstack-triage, rstack-proof, rstack-record, and rstack-finish from https://github.com/freeskys/rstack
    with the Skills CLI. In orca mode, also install rstack-standardize-agent-behavior-with-orca.
 3. Install Superpowers from https://github.com/obra/superpowers and core Ponytail from
    https://github.com/DietrichGebert/ponytail, using each agent's installer or the Skills CLI.
@@ -48,7 +48,7 @@ npx skills@latest add freeskys/rstack --global --skill '*' \
   --agent claude-code codex opencode antigravity pi kilo grok
 ```
 
-One skill: `--skill rstack-changes-model` or `--skill rstack-standardize-agent-behavior`. The Orca audit needs both audit skills. Reviews and worker starts use `rstack-triage`, and fixes and merge gates use `rstack-proof`. The validator ships with the base skill.
+One skill: `--skill rstack-changes-model` or `--skill rstack-standardize-agent-behavior`. The Orca audit needs both audit skills. Reviews and worker starts use `rstack-triage`, fixes and merge gates use `rstack-proof`, and `rstack-finish` needs `rstack-record`. The validator ships with the base skill.
 
 ## Install for OpenCode
 
@@ -107,7 +107,8 @@ These skills work alone and inside the other workflows. They need `python3` and 
 | --- | --- | --- |
 | [`/rstack-triage`](skills/rstack-triage/SKILL.md) | `$rstack-triage` | Works out the severity of findings and the verdict of a review from answered questions. |
 | [`/rstack-proof`](skills/rstack-proof/SKILL.md) | `$rstack-proof` | Shows that a fix's tests fail without it, and whether an earlier check result still counts. |
-| [`/rstack-finish`](skills/rstack-finish/SKILL.md) | `$rstack-finish` | Writes one record per finished feature: decisions, known bugs, your checklist, and what nobody checked. |
+| [`/rstack-record`](skills/rstack-record/SKILL.md) | `$rstack-record` | Keeps one record per feature while the work goes on: decisions, known bugs, your checklist, and what nobody checked. |
+| [`/rstack-finish`](skills/rstack-finish/SKILL.md) | `$rstack-finish` | Closes the record when the whole goal is done, and refuses while something is still open. |
 
 ## Optional workflow skills and rules
 

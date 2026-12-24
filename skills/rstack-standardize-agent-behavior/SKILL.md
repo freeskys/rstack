@@ -85,6 +85,8 @@ A task that is not high-risk needs no sheet. One passing review on its final com
 
 Triage every finding from a review, a test, or the work itself with [rstack-triage](../rstack-triage/SKILL.md). Its script works out the severity and the verdict; nobody types them. Fix Critical and High findings and those the user chose. Defer the rest.
 
+When the user decides something, accepts a risk, or skips work, or when a step or check is left for a person, add it to the [feature record](../rstack-record/SKILL.md) as it happens.
+
 ## Define and report verification
 
 Before final verification, inspect your diff once against the approved scope and nearby code. Remove newly introduced dead code, unnecessary wrappers, narrating comments, and checks made redundant by an enforced invariant. Preserve required behavior, compatibility, trust-boundary validation, recovery paths, and comments that explain real constraints. Run the required checks on the resulting diff before handing it off for review.
