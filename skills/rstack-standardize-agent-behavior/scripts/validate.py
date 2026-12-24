@@ -492,7 +492,7 @@ def check_sequence_diagrams(r, docs, repo):
     problems = [f"{path} needs a '## Sequence diagram' section with a Mermaid sequence diagram or an Omitted reason"
                 for path in docs if not has_sequence_diagram_section(read(repo / path) or "")]
     r.check("R-sequence-diagram", problems,
-            "changed Superpowers specs and plans include a sequence diagram or omission", level="WARN")
+            "changed Superpowers specs and plans include a sequence diagram or omission")
 
 
 def check_design_docs(r, docs, repo):
@@ -504,7 +504,7 @@ def check_design_docs(r, docs, repo):
         missing = [s for s in DESIGN_DOC_SECTIONS if not re.search(rf"^## {s}[ \t]*$", text, re.M)]
         if missing:
             problems.append(f"{path} needs {', '.join(f'## {s}' for s in missing)}")
-    r.check("R-design-doc", problems, "changed Superpowers specs have Goal, Approaches, and Design sections", level="WARN")
+    r.check("R-design-doc", problems, "changed Superpowers specs have Goal, Approaches, and Design sections")
 
 
 def check_retrospectives(r, docs, repo):
@@ -517,7 +517,7 @@ def check_retrospectives(r, docs, repo):
         status = STATUS_LINE.match(head[1]) if len(head) == 2 else None
         if status and status[1] == "IMPLEMENTED" and not re.search(r"^## Retrospective[ \t]*$", live_markdown(text), re.M):
             problems.append(f"{path} is IMPLEMENTED but has no '## Retrospective' section")
-    r.check("R-retrospective", problems, "changed IMPLEMENTED plans have a Retrospective section", level="WARN")
+    r.check("R-retrospective", problems, "changed IMPLEMENTED plans have a Retrospective section")
 
 
 def workflow_models_problems(text):
@@ -589,8 +589,12 @@ def repo_checks(r, repo, diff_base=None, with_orca=False):
     r.check("R-plan-status", untagged, "every plan and spec has a status line below its title", level="WARN")
     rules = (agents_md or "").splitlines()
     if with_orca:  # workers load AGENTS.md but never the coordinator's skill
-        r.check("R-worker-rules", [] if WORKER_RULE in rules else ["AGENTS.md has no worker rules marker; see references/opt-in-rules.md"],
+        r.check("R-worker-rules", [] if WORKER_RULE in rules else ["AGENTS.md has no worker rules marker; see references/repository-rules.md"],
                 "AGENTS.md carries the Orca worker rules", level="WARN")
+    if agents_md is not None:  # R-agents reports a missing file
+        r.check("R-required-rules", [f"AGENTS.md lacks {marker}; see references/repository-rules.md"
+                                     for marker in (DIAGRAM_RULE, DESIGN_DOC_RULE, RETRO_RULE) if marker not in rules],
+                "AGENTS.md carries the sequence diagram, design doc, and retrospective rules")
     diagrams, design_docs, retros = DIAGRAM_RULE in rules, DESIGN_DOC_RULE in rules, RETRO_RULE in rules
     if diagrams or design_docs or retros:
         first = "R-sequence-diagram" if diagrams else "R-design-doc" if design_docs else "R-retrospective"

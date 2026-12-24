@@ -18,8 +18,8 @@ Reuse existing installations. Ask before changing repository instructions.
    on the audit shell and each Orca role host. If RTK is missing, show the official
    install option and ask before installing it.
 2. Install rstack-standardize-agent-behavior, rstack-changes-model,
-   rstack-pr-handoff, rstack-sequence-diagram, rstack-minimal-design-docs, and
-   rstack-retrospective-memory, rstack-sandbox, rstack-triage, rstack-proof, rstack-record, and rstack-finish from https://github.com/freeskys/rstack
+   rstack-pr-handoff, rstack-sequence-diagram, rstack-minimal-design-docs,
+   rstack-retrospective-memory, rstack-modernize, rstack-sandbox, rstack-triage, rstack-proof, rstack-record, and rstack-finish from https://github.com/freeskys/rstack
    with the Skills CLI. In orca mode, also install rstack-standardize-agent-behavior-with-orca.
 3. Install Superpowers from https://github.com/obra/superpowers and core Ponytail from
    https://github.com/DietrichGebert/ponytail, using each agent's installer or the Skills CLI.
@@ -50,12 +50,20 @@ Use `--project` instead of `--global` for one project. Start a new session if th
 
 ## How a goal is delivered
 
-1. **Plan:** each task gets a `Done when` list and a priority. `Launch` is built now; `Later` waits until you choose it.
-2. **Build:** one worker per task, inside the files its brief allows.
-3. **Review:** a fresh reviewer answers fixed questions, and a script works out the verdict. Critical and High block. Medium and Low are deferred.
-4. **Fix once:** a second review checks the fixes. If something still blocks, you choose: ship, fix again, or postpone.
-5. **Accept:** review, changed files, and checks must all pass for the same commit.
-6. **Finish:** decisions, deferred bugs, and your own steps go into one record.
+Every change goes through all of these stages. A stage with nothing to act on is reported as omitted, with the reason.
+
+| Stage | What happens | Skill |
+| --- | --- | --- |
+| Design | A short design doc. A small, settled change needs none. | [`rstack-minimal-design-docs`](skills/rstack-minimal-design-docs/SKILL.md) |
+| Plan | Each task gets a `Done when` list and a priority: `Launch` now, or `Later` when you choose it. Every written spec and plan has a sequence diagram. | [`rstack-sequence-diagram`](skills/rstack-sequence-diagram/SKILL.md) |
+| Build | One worker per task, inside the files its brief allows. | [`rstack-changes-model`](skills/rstack-changes-model/SKILL.md) |
+| Review | A fresh reviewer answers fixed questions, and a script works out the verdict. Critical and High block. Medium and Low are deferred. | [`rstack-triage`](skills/rstack-triage/SKILL.md) |
+| Fix once | A second review checks the fixes. If something still blocks, you choose: ship, fix again, or postpone. | [`rstack-proof`](skills/rstack-proof/SKILL.md) |
+| Update | An open PR whose base has moved is brought up to date. | [`rstack-modernize`](skills/rstack-modernize/SKILL.md) |
+| Deliver | The reviewed change becomes a PR for you to merge. | [`rstack-pr-handoff`](skills/rstack-pr-handoff/SKILL.md) |
+| Learn | Lessons go into the plan, and the feature record is closed. | [`rstack-retrospective-memory`](skills/rstack-retrospective-memory/SKILL.md), [`rstack-finish`](skills/rstack-finish/SKILL.md) |
+
+A task is accepted only when its review, changed files, and checks all pass for the same commit. Nothing is pushed, opened, or merged without your authorization.
 
 The agent works on its own between your approval and delivery. It asks only when a decision, a capability, or an authorization is missing. For queued work, see [unattended execution](skills/rstack-standardize-agent-behavior/SKILL.md#optional-unattended-execution).
 
@@ -80,16 +88,6 @@ These need `python3` and `git`.
 | [`rstack-proof`](skills/rstack-proof/SKILL.md) | Shows that a fix's test fails without it, and whether a check result still counts. |
 | [`rstack-record`](skills/rstack-record/SKILL.md) | Keeps decisions, known bugs, and your checklist in one record per feature. |
 | [`rstack-finish`](skills/rstack-finish/SKILL.md) | Closes that record, and refuses while something is still open. |
-
-## Optional skills
-
-| Skill | What it does |
-| --- | --- |
-| [`rstack-modernize`](skills/rstack-modernize/SKILL.md) | Updates an existing PR when it still fits. |
-| [`rstack-pr-handoff`](skills/rstack-pr-handoff/SKILL.md) | Implements a plan, gets it reviewed, and opens a PR for you to merge. |
-| [`rstack-sequence-diagram`](skills/rstack-sequence-diagram/SKILL.md) | Toggles sequence diagrams in specs and plans. |
-| [`rstack-minimal-design-docs`](skills/rstack-minimal-design-docs/SKILL.md) | Toggles short design docs for small changes. |
-| [`rstack-retrospective-memory`](skills/rstack-retrospective-memory/SKILL.md) | Toggles retrospectives for completed plans. |
 
 ## Required Matt Pocock skills
 

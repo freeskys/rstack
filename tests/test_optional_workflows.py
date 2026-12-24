@@ -62,7 +62,7 @@ class OptionalWorkflowTest(unittest.TestCase):
         self.assertIn('Critical and High findings are review blockers', BASE)
 
     def test_worker_rules_keep_guarded_text_out_of_shell_edits(self):
-        rules = (ROOT / 'skills/rstack-standardize-agent-behavior/references/opt-in-rules.md').read_text()
+        rules = (ROOT / 'skills/rstack-standardize-agent-behavior/references/repository-rules.md').read_text()
         worker = rules.split('<!-- rstack:orca-worker-rules -->', 1)[1].split('````', 1)[0]
         self.assertIn('file-editing tool', worker)
 
@@ -71,7 +71,7 @@ class OptionalWorkflowTest(unittest.TestCase):
         for term in ('Worker rules', 'AGENTS.md', 'rstack:orca-worker-rules', 'R-worker-rules',
                      'Do not paste the standing rules', 'only a person can answer', '--task <task> --retry-of'):
             self.assertIn(term, section)
-        rules = (ROOT / 'skills/rstack-standardize-agent-behavior/references/opt-in-rules.md').read_text()
+        rules = (ROOT / 'skills/rstack-standardize-agent-behavior/references/repository-rules.md').read_text()
         for term in ('unique name', 'outside the checkout', 'Coordinator-only files', 'worker_done'):
             self.assertIn(term, rules)
 

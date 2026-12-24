@@ -1,6 +1,6 @@
 ---
 name: rstack-pr-handoff
-description: Use when explicitly invoked or when the user asks you to implement work and open a GitHub pull request, or get a pull request ready for them to merge.
+description: Use when a finished change is ready to be delivered through a GitHub pull request, when explicitly invoked, or when the user asks you to implement work and open a GitHub pull request, or get a pull request ready for them to merge.
 ---
 
 # PR handoff
@@ -9,6 +9,7 @@ Own the work through verification, review, and required CI. Leave the merge to t
 
 ## Scope and publication
 
+- This is the required delivery stage in a repository that takes PRs. When the user has not asked for a PR or a push yet, finish the verification and review, then ask before publishing.
 - Apply the repository's workflow and permissions. An explicit handoff request covers committing the requested change, a normal push to its task branch, and creating or updating its PR where repository rules allow. Follow repository rules for force-push and get separate authorization before changing existing auto-merge or merge queue settings unless already authorized. Never merge, enable auto-merge, enqueue the PR, push to the default branch, or bypass branch protection.
 - Identify the repository, PR or task branch, and intended base. For an existing PR, check live state, auto-merge, and queue membership when taking ownership, before each push or transition to ready for review, and at handoff. If auto-merge is active, the PR is queued, or either state cannot be confirmed, pause pushes and transitions to ready for review. Clear active settings only with authorization and verify the result. If someone else closes or merges the PR, report its observed state and stop.
 - If the user requests changes that withdraw readiness, clear the ready status by converting the open PR to draft as soon as permissions allow. Use `gh pr ready <PR> --undo` or the GitHub integration. If the transition fails or is disallowed, report that the PR is still ready for review and treat the failed transition as a blocker. Restore ready-for-review status after resolving the request and verifying and reviewing the revised head. Then wait for any checks or reviews that run only on ready PRs.
@@ -17,7 +18,7 @@ Own the work through verification, review, and required CI. Leave the merge to t
 
 For new implementation, start from the user's approved Superpowers design and its self-reviewed plan; an existing PR handoff need not create a new design or plan. If the design is approved and the user authorized delivery through a PR, self-review the plan and start execution without a second plan-approval question when it introduces no material decision outside that design. Follow the repository's execution workflow. Pause for an unresolved material decision, a conflicting repository rule, or an unavailable required capability; explain the blocker.
 
-Use the repository's verification and review workflow. Before pushing or opening a PR, obtain an explicit passing verdict from an independent reviewer on the exact final changes, including integration across tasks. Fix blocking findings, rerun affected checks, and obtain a passing re-review. If independent review is unavailable, report the blocker and do not submit the PR. Record the reviewed base and commit or exact working tree and checks. The committed tree must match what passed review; if the base or changes move, refresh affected checks and review before submission.
+Use the repository's verification and review workflow. Before pushing or opening a PR, obtain an explicit passing verdict from an independent reviewer on the exact final changes, including integration across tasks. Fix blocking findings, rerun affected checks, and obtain a passing re-review. If independent review is unavailable, report the blocker and do not submit the PR. Record the reviewed base and commit or exact working tree and checks. The committed tree must match what passed review; if the base moves, follow [rstack-modernize](../rstack-modernize/SKILL.md); if the base or changes move, refresh affected checks and review before submission.
 
 The user has already selected PR delivery: follow the branch-finishing stage without asking its branch-choice menu again. Reuse a recorded passing full-suite result when it covers the same unchanged tree and relevant environment, which a [receipt](../rstack-proof/SKILL.md) can show; rerun it when they change or repository rules require it. Commit and push the reviewed changes and open or update the PR with a short summary, verification evidence, and a link to the [feature record](../rstack-record/SKILL.md) when there is one. Never treat a successful reviewer dispatch as a passing verdict.
 

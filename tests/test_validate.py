@@ -37,11 +37,11 @@ OWNERS = """| Stage | Owner |
 """
 ORCA_POINTER = "Role models: the repo's `## Workflow models` rows, then the `rstack-changes-model` defaults.\n"
 ROUTING = "## Skill routing\n\n" + OWNERS + "\n## Plan execution (Orca)\n\n" + ORCA_POINTER
-STATUS_RULE = "## Plans and Specs — Status Tags\n\nrules\n"
 DIAGRAM_RULE = "<!-- rstack:superpowers-sequence-diagrams -->"
 DESIGN_DOC_RULE = "<!-- rstack:superpowers-minimal-design-docs -->"
 RETRO_RULE = "<!-- rstack:superpowers-retrospectives -->"
 WORKER_RULE = "<!-- rstack:orca-worker-rules -->"
+STATUS_RULE = f"## Plans and Specs — Status Tags\n\nrules\n\n{DIAGRAM_RULE}\n{DESIGN_DOC_RULE}\n{RETRO_RULE}\n"
 DIAGRAM = "## Sequence diagram\n\n```mermaid\nsequenceDiagram\n    A->>B: Request\n```\n"
 
 
@@ -80,7 +80,7 @@ def good_repo(repo):
     write(repo / ".agents/skills/gen-test/SKILL.md", "---\nname: gen-test\n---\n")
     (repo / ".claude/skills").mkdir(parents=True)
     os.symlink("../../.agents/skills/gen-test", repo / ".claude/skills/gen-test")
-    write(repo / "docs/superpowers/plans/p.md", "# P\n\n> **Status: NOT IMPLEMENTED.** new\n")
+    write(repo / "docs/superpowers/plans/p.md", "# P\n\n> **Status: NOT IMPLEMENTED.** new\n\n## Sequence diagram\n\nOmitted: One task.\n")
 
 
 class ValidateTest(unittest.TestCase):
@@ -369,7 +369,7 @@ class ValidateTest(unittest.TestCase):
         self.assert_fails("R-agents")
 
     def test_missing_status_rule(self):
-        write(self.repo / "AGENTS.md", "# AGENTS.md\n")
+        write(self.repo / "AGENTS.md", "# AGENTS.md\n\n" + STATUS_RULE.split("\n", 1)[1])
         self.assert_fails("R-status-rule")
 
     def test_standalone_claude_md(self):
@@ -459,7 +459,7 @@ class ValidateTest(unittest.TestCase):
         self.assert_fails("R-clashing-skills")
 
     def test_untagged_plan_warns(self):
-        write(self.repo / "docs/superpowers/specs/s.md", "# S\n\nno tag\n")
+        write(self.repo / "docs/superpowers/specs/s.md", "# S\n\nno tag\n\n## Goal\n\n## Approaches\n\n## Design\n\n## Sequence diagram\n\nOmitted: One step.\n")
         code, out = self.run_validate()
         self.assertEqual(code, 0, out)
         self.assertIn("WARN  R-plan-status", out)
@@ -467,26 +467,31 @@ class ValidateTest(unittest.TestCase):
 
     def test_status_after_body_warns(self):
         write(self.repo / "docs/superpowers/plans/p.md",
-              "# P\n\nBody text\n\n> **Status: NOT IMPLEMENTED.** new\n")
+              "# P\n\nBody text\n\n> **Status: NOT IMPLEMENTED.** new\n\n## Sequence diagram\n\nOmitted: One task.\n")
         code, out = self.run_validate()
         self.assertEqual(code, 0, out)
         self.assertIn("WARN  R-plan-status", out)
 
-    def enable_sequence_diagrams(self):
-        write(self.repo / "AGENTS.md", f"# AGENTS.md\n\n{STATUS_RULE}\n{DIAGRAM_RULE}\n")
+    def add_plan_without_diagram(self):
+        write(self.repo / "docs/superpowers/plans/p.md", "# P\n\n> **Status: NOT IMPLEMENTED.** new\n")
 
     def git(self, *args):
         return subprocess.check_output(
             ["git", "-C", str(self.repo), "-c", "user.name=Fixture",
              "-c", "user.email=fixture@example.com", *args], text=True).strip()
 
-    def test_sequence_diagram_check_is_opt_in(self):
-        code, out = self.run_validate("--repo-only")
-        self.assertEqual(code, 0, out)
-        self.assertNotIn("R-sequence-diagram", out)
+    def test_each_missing_required_rule_fails(self):
+        for marker in (DIAGRAM_RULE, DESIGN_DOC_RULE, RETRO_RULE):
+            with self.subTest(marker):
+                write(self.repo / "AGENTS.md", f"# AGENTS.md\n\n{STATUS_RULE.replace(marker, '')}")
+                code, out = self.run_validate("--repo-only")
+                self.assertEqual(code, 1, out)
+                failed = [line for line in out.splitlines() if line.startswith("FAIL")]
+                self.assertEqual(len(failed), 1, out)
+                self.assertIn(f"R-required-rules  AGENTS.md lacks {marker}", failed[0])
 
     def test_sequence_diagram_checks_changed_documents(self):
-        self.enable_sequence_diagrams()
+        self.add_plan_without_diagram()
         self.git("add", ".")
         self.git("commit", "-qm", "Baseline")
         doc = "# Design\n> **Status: NOT IMPLEMENTED.**\n\n"
@@ -509,13 +514,13 @@ class ValidateTest(unittest.TestCase):
         for flags in (("--repo-only",), ("--repo-only", "--with-orca")):
             with self.subTest(flags=flags):
                 code, out = self.run_validate(*flags)
-                self.assertEqual(code, 0, out)
+                self.assertEqual(code, 1, out)
                 warnings = {line.split()[2] for line in out.splitlines()
-                            if line.startswith("WARN  R-sequence-diagram")}
+                            if line.startswith("FAIL  R-sequence-diagram")}
                 self.assertEqual(warnings, {f"docs/superpowers/{rel}" for rel in bad}, out)
 
     def test_sequence_diagram_changed_paths_and_explicit_base(self):
-        self.enable_sequence_diagrams()
+        self.add_plan_without_diagram()
         docs = self.repo / "docs/superpowers/plans"
         for name in ("staged", "unstaged", "deleted"):
             write(docs / f"{name}.md", f"# {name}\n> **Status: NOT IMPLEMENTED.**\n")
@@ -531,9 +536,9 @@ class ValidateTest(unittest.TestCase):
 
         def sequence_warnings(*flags):
             code, out = self.run_validate("--repo-only", *flags)
-            self.assertEqual(code, 0, out)
+            self.assertEqual(code, int("FAIL  R-sequence-diagram" in out), out)
             return {line.split()[2] for line in out.splitlines()
-                    if line.startswith("WARN  R-sequence-diagram")}
+                    if line.startswith("FAIL  R-sequence-diagram")}
 
         changed = {f"docs/superpowers/plans/{name}.md" for name in ("staged", "unstaged", "renamed")}
         self.assertEqual(sequence_warnings(), changed)
@@ -543,16 +548,16 @@ class ValidateTest(unittest.TestCase):
         self.assertEqual(sequence_warnings("--diff-base", base), changed)
 
     def test_sequence_diagram_checks_staged_and_untracked_documents_without_head(self):
-        self.enable_sequence_diagrams()
+        self.add_plan_without_diagram()
         self.git("add", "docs/superpowers/plans/p.md")
         write(self.repo / "docs/superpowers/specs/s.md", "# Spec\n> **Status: NOT IMPLEMENTED.**\n")
         code, out = self.run_validate("--repo-only")
-        self.assertEqual(code, 0, out)
-        self.assertIn("WARN  R-sequence-diagram  docs/superpowers/plans/p.md", out)
-        self.assertIn("WARN  R-sequence-diagram  docs/superpowers/specs/s.md", out)
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL  R-sequence-diagram  docs/superpowers/plans/p.md", out)
+        self.assertIn("FAIL  R-sequence-diagram  docs/superpowers/specs/s.md", out)
 
     def test_sequence_diagram_invalid_diff_base_fails(self):
-        self.enable_sequence_diagrams()
+        self.add_plan_without_diagram()
         code, out = self.run_validate("--repo-only", "--diff-base", "missing-revision")
         self.assertEqual(code, 1, out)
         self.assertIn("FAIL  R-sequence-diagram", out)
@@ -596,14 +601,8 @@ class ValidateTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertNotIn("R-workflow-models", out)
 
-    def test_design_doc_check_is_opt_in(self):
-        write(self.repo / "docs/superpowers/specs/s.md", "# Spec\n> **Status: NOT IMPLEMENTED.**\n")
-        code, out = self.run_validate("--repo-only")
-        self.assertEqual(code, 0, out)
-        self.assertNotIn("R-design-doc", out)
-
     def test_design_doc_checks_changed_specs_only(self):
-        write(self.repo / "AGENTS.md", f"# AGENTS.md\n\n{STATUS_RULE}\n{DESIGN_DOC_RULE}\n")
+        write(self.repo / "AGENTS.md", f"# AGENTS.md\n\n{STATUS_RULE}")
         self.git("add", ".")
         self.git("commit", "-qm", "Baseline")
         doc = "# Design\n> **Status: NOT IMPLEMENTED.**\n\n"
@@ -613,18 +612,12 @@ class ValidateTest(unittest.TestCase):
         write(self.repo / "docs/superpowers/specs/fenced.md", doc + f"```markdown\n{sections}```\n")
         write(self.repo / "docs/superpowers/plans/plan.md", doc + "No design sections.\n")
         code, out = self.run_validate("--repo-only")
-        self.assertEqual(code, 0, out)
-        warnings = {line.split()[2] for line in out.splitlines() if line.startswith("WARN  R-design-doc")}
+        self.assertEqual(code, 1, out)
+        warnings = {line.split()[2] for line in out.splitlines() if line.startswith("FAIL  R-design-doc")}
         self.assertEqual(warnings, {"docs/superpowers/specs/no-design.md", "docs/superpowers/specs/fenced.md"}, out)
 
-    def test_retrospective_check_is_opt_in(self):
-        write(self.repo / "docs/superpowers/plans/done.md", "# Done\n> **Status: IMPLEMENTED.**\n")
-        code, out = self.run_validate("--repo-only")
-        self.assertEqual(code, 0, out)
-        self.assertNotIn("R-retrospective", out)
-
     def test_retrospective_checks_changed_implemented_plans_only(self):
-        write(self.repo / "AGENTS.md", f"# AGENTS.md\n\n{STATUS_RULE}\n{RETRO_RULE}\n")
+        write(self.repo / "AGENTS.md", f"# AGENTS.md\n\n{STATUS_RULE}")
         write(self.repo / "docs/superpowers/plans/old.md", "# Old\n> **Status: IMPLEMENTED.**\n")
         self.git("add", ".")
         self.git("commit", "-qm", "Baseline")
@@ -636,8 +629,8 @@ class ValidateTest(unittest.TestCase):
         write(self.repo / "docs/superpowers/plans/in-progress.md", "# Plan\n> **Status: IN PROGRESS.**\n")
         write(self.repo / "docs/superpowers/specs/spec.md", done)
         code, out = self.run_validate("--repo-only")
-        self.assertEqual(code, 0, out)
-        warnings = {line.split()[2] for line in out.splitlines() if line.startswith("WARN  R-retrospective")}
+        self.assertEqual(code, 1, out)
+        warnings = {line.split()[2] for line in out.splitlines() if line.startswith("FAIL  R-retrospective")}
         self.assertEqual(warnings, {"docs/superpowers/plans/no-retro.md", "docs/superpowers/plans/fenced.md"}, out)
 
     def test_worker_rules_are_checked_only_for_orca_audits(self):

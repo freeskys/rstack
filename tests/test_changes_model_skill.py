@@ -57,7 +57,7 @@ class ChangesModelSkillTest(unittest.TestCase):
         self.assertIn("Put every constraint in the start brief", ORCA)
 
     def test_worker_rule_avoids_the_guarded_docker_command(self):
-        rules = (REFERENCES / "opt-in-rules.md").read_text()
+        rules = (REFERENCES / "repository-rules.md").read_text()
         self.assertIn("`docker stop <literal name>`", rules)
         self.assertNotIn("`docker rm -f <literal name>`", rules)
 
@@ -140,14 +140,14 @@ class ChangesModelSkillTest(unittest.TestCase):
 
 class BaseReferenceTest(unittest.TestCase):
     def test_moved_text_is_linked_and_keeps_every_rule(self):
-        rules = (REFERENCES / "opt-in-rules.md").read_text()
+        rules = (REFERENCES / "repository-rules.md").read_text()
         for name in ("sequence-diagram", "minimal-design-docs", "retrospective-memory"):
             toggle = (ROOT / f"skills/rstack-{name}/SKILL.md").read_text()
             block = toggle.split("```markdown\n", 1)[1].split("\n```", 1)[0]
             self.assertIn(block, rules)
             self.assertIn(block.splitlines()[0], BASE)
             self.assertNotIn(block.splitlines()[1], BASE)
-        for name in ("opt-in-rules.md", "install.md"):
+        for name in ("repository-rules.md", "install.md"):
             self.assertIn(f"(references/{name})", BASE)
 
 

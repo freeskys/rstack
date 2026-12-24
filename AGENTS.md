@@ -21,6 +21,9 @@ Run `python3 -m unittest discover -s tests`.
 
 Every plan and spec in `docs/superpowers/` has `> **Status: NOT IMPLEMENTED.**`, `> **Status: IN PROGRESS.**` or `> **Status: IMPLEMENTED.**` directly under its title.
 
+<!-- rstack:superpowers-sequence-diagrams -->
+For every written spec and plan, include a `## Sequence diagram` section. During `brainstorming`, show relevant runtime interactions before presenting the spec for approval. During `writing-plans`, show execution dependencies or handoffs before plan self-review. Orca plans derive handoffs from each task's `Consumes` and `Produces` interfaces and include applicable review gates. Use a fenced `mermaid` block that starts with `sequenceDiagram`. When a sequence would add no information, keep the section and add a specific one-line `Omitted: <reason>` beneath it. For example, use `Omitted: Documentation-only change with no runtime interactions.` or `Omitted: Single-task plan with no dependencies or handoffs.` The diagram is part of the Markdown document and requires no extra skill or renderer.
+
 <!-- rstack:superpowers-minimal-design-docs -->
 For a small change fully settled in conversation, implement it directly as one task once the user approves the design. Run the applicable tests, verification, and review. For larger changes, write a spec with a status line, `## Goal`, `## Approaches`, and `## Design`. Add sections where the work needs them.
 

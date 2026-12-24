@@ -1,6 +1,6 @@
 ---
 name: rstack-modernize
-description: Use when asked to modernize, update, or rebase an existing GitHub pull request against its current base.
+description: Use when asked to modernize, update, or rebase an existing GitHub pull request against its current base, or when an open pull request you are delivering is behind its base.
 ---
 
 # Modernize a PR
@@ -9,7 +9,7 @@ Assess whether the PR's idea still fits before updating its branch.
 
 ## Scope and safety
 
-- Follow the repository's workflow, verification, review, and publication rules. A modernize request authorizes rebasing and pushing the existing PR head branch where those rules permit. It does not authorize merging, closing, retargeting, or posting a comment. Ask before doing any of those, or before a substantive rework outside the request.
+- Follow the repository's workflow, verification, review, and publication rules. This is a required stage for an open PR whose base has moved. When the user did not ask for the update, ask before rewriting or pushing the branch. A modernize request authorizes rebasing and pushing the existing PR head branch where those rules permit. It does not authorize merging, closing, retargeting, or posting a comment. Ask before doing any of those, or before a substantive rework outside the request.
 - Treat checkout changes as user-owned. Use a disposable worktree if the checkout is dirty or in use; preserve existing commits and collaborators' work.
 - Identify the PR's actual head repository and branch, including forks. Confirm the PR is open and check auto-merge and merge queue membership before work and again before pushing. If either is active or cannot be confirmed, pause the push; do not change those settings without authorization. If the PR closes or merges, stop and report.
 

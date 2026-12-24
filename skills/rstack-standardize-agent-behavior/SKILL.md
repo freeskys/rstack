@@ -39,7 +39,20 @@ For deployments that need a restricted write boundary, a separate gate holding w
 - Follow the owner named in the routing table. If ownership is unclear, choose the applicable Superpowers skill first. Apply this fallback when proposing routing guidance.
 - Use the required core Ponytail skill. Deliver the smallest end-to-end change that meets the approved criteria and reuse existing entry points and tests. Keep work in one task when it can deliver the result on its own. Split only for independently testable results or a required dependency gate. A piece that only the next task can use, such as the backend half of one button, belongs in that task even when it has its own tests. Record unrelated ideas separately. Keep Ponytail's review and audit skills available on request.
 - Use the required RTK tool for routine shell output. Use `rtk bypass <command>` when exact output or full diagnostics are needed. Follow the repository's CodeGraph instructions and trace the path needed to deliver or verify the requested behavior. Widen the search only to resolve a concrete uncertainty.
-- Load the instructions for the active stage. Read each applicable guide once per session and follow references when the current step needs them. Use bounded tool output and keep full diagnostics available on demand. A read-only investigation ends with the findings and evidence. For a small, fully settled change in a repo that opts into the minimal design doc rule, implement the approved design directly as one task with the usual checks and review.
+- Load the instructions for the active stage. Read each applicable guide once per session and follow references when the current step needs them. Use bounded tool output and keep full diagnostics available on demand. A read-only investigation ends with the findings and evidence. For a small, fully settled change, implement the approved design directly as one task with the usual checks and review.
+
+### Follow every stage
+
+Each change goes through these stages in order. None is optional. A stage with nothing to act on is reported as `Omitted: <reason>`, never dropped silently. The stages do not authorize a push, a PR, or a merge: that stays with the user and the repository's rules.
+
+| Stage | Required |
+| --- | --- |
+| Design | Follow the [minimal design docs](../rstack-minimal-design-docs/SKILL.md) rule. A small, settled change needs no spec or plan. |
+| Plan | Read the matching retrospectives first. Every written spec and plan has a [sequence diagram](../rstack-sequence-diagram/SKILL.md) section. |
+| Build and review | Follow the rules below, with [triage](../rstack-triage/SKILL.md) and [proof](../rstack-proof/SKILL.md). |
+| Update | When the change has an open PR and its base has moved, bring it up to date with [rstack-modernize](../rstack-modernize/SKILL.md). |
+| Deliver | Hand the change over with [rstack-pr-handoff](../rstack-pr-handoff/SKILL.md). Omit it when the repository takes no PRs or the user chose another way to deliver. |
+| Learn | When the plan is `IMPLEMENTED`, write its [retrospective](../rstack-retrospective-memory/SKILL.md), and close the [feature record](../rstack-finish/SKILL.md) when the whole goal is done. |
 
 ### Deliver the goal first
 
@@ -65,9 +78,9 @@ Report the repository, the pass/fail/warning counts, and each finding with its f
 
 When a check finds drift, explain the smallest proposed edit and request approval for it. Apply only the edits the user approves, then rerun the same check. A request to run the validator authorizes the audit only. For an untagged plan or spec, verify implementation in the repository before proposing a status.
 
-## Opt-in repository rules
+## Required repository rules
 
-The repository can opt into three rules in `AGENTS.md`: sequence diagrams, minimal design docs, and retrospective memory. After an audit that ran repository checks, offer each rule whose marker is missing: `<!-- rstack:superpowers-sequence-diagrams -->`, `<!-- rstack:superpowers-minimal-design-docs -->`, `<!-- rstack:superpowers-retrospectives -->`. Before offering or adding one, or explaining an `R-sequence-diagram`, `R-design-doc`, `R-retrospective`, or `R-worker-rules` warning, read [references/opt-in-rules.md](references/opt-in-rules.md) for the exact text and how to add it.
+Every repository carries three rules in `AGENTS.md`: sequence diagrams, minimal design docs, and retrospective memory. The audit fails while a marker is missing: `<!-- rstack:superpowers-sequence-diagrams -->`, `<!-- rstack:superpowers-minimal-design-docs -->`, `<!-- rstack:superpowers-retrospectives -->`. Propose each missing rule. Before proposing or adding one, or explaining an `R-required-rules`, `R-sequence-diagram`, `R-design-doc`, `R-retrospective`, or `R-worker-rules` finding, read [references/repository-rules.md](references/repository-rules.md) for the exact text and how to add it.
 
 ## Settle risk cases before coding
 
