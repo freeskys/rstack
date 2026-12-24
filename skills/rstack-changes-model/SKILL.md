@@ -41,7 +41,7 @@ Any vendor can fill any role: Planning, Execution, or Review. These are the mode
 | Antigravity | `gemini-4-carbon-medium` | `gemini-4-hydrogen-medium` | `medium` when the listed ID has that suffix |
 | Grok Build | `grok-4.7` | `grok-4.7` | `medium` |
 
-Planning and Review use the stronger plan tier; Execution uses the lighter execute tier. Grok Build has one tier, so `grok-4.7` serves every role; do not substitute a fast variant. When the active workflow escalates a fix after failed reviews to the executor vendor's plan tier, use this table. For Antigravity, take the exact Gemini 4 ID from `agy models`, including any effort suffix.
+Planning and Review use the stronger plan tier; Execution uses the lighter execute tier. Grok Build has one tier, so `grok-4.7` serves every role; do not substitute a fast variant. For Antigravity, take the exact Gemini 4 ID from `agy models`, including any effort suffix.
 
 OpenCode, Pi, and Kilo Code have no named tier. Any role can use an ID from `opencode models`, `pi --list-models`, or `kilo models`, at `medium`, except OpenCode, which saves `default` because it accepts no effort. For a fix escalation on one of them, ask the user which model to use.
 

@@ -29,7 +29,7 @@ A task gets one full review, one fix round, and one review of those fixes. The s
 | Choice | What you do |
 | --- | --- |
 | Ship | Put the user's words in the finding's `accepted`. It becomes a known bug in the [feature record](../rstack-record/SKILL.md) |
-| Fix again | Put them in `approved`. Change the design that failed instead of patching it again, then review only that |
+| Fix again | Put them in `approved`. Keep the same model, change the design that failed instead of patching it again, then review only that |
 | Postpone | Take the unfinished part out of this delivery and record it as a decision |
 
 A security problem still blocks whenever it is found, unless the user accepts it. Aim for work that does what `Done when` says, not for a review with no findings.
