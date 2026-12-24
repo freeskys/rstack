@@ -93,7 +93,8 @@ class StartWorkerTest(unittest.TestCase):
         again = f"# Review 2: task 4, fix round 1\nFindings: {two}\nPrevious: {findings}\nCommit: {sha}\n"
         third = again.replace("Review 2", "Review 3").replace(str(two), str(three)).replace(str(findings), str(redone))
         third = third.replace(str(three), str(self.root / "redo 3.json"))
-        task = f"# Fix the login page\nStart: {sha}\nFiles: src/*, tests/*\nPriority: Launch\n{goal}"
+        task = f"# Fix the login page\nStart: {sha}\nFiles: src/*, tests/*\nPriority: Launch\nNot high-risk: it changes one label\n{goal}"
+        sheet = f"Risk sheet: {output}\n"
         proofs = f"Proof H1: {proved}\nNo proof M2: docs only\n"
         cases = {
             "right": (head + good, None),
@@ -140,6 +141,10 @@ class StartWorkerTest(unittest.TestCase):
             "round skipped": (third.replace("redo 2.json", "redo 1.json") + chose + proofs + asked, "redo 2.json"),
             "title without a round": (f"# Review: task 4\nFindings: /new-1.json\n{asked}", "# Review <number>"),
             "task": (task, None),
+            "risky task": (task.replace("Not high-risk: it changes one label\n", sheet), None),
+            "task that does not say its risk": (task.replace("Not high-risk: it changes one label\n", ""), "Risk sheet:"),
+            "task without a reason": (task.replace("it changes one label", ""), "Risk sheet:"),
+            "task with a lost risk sheet": (task.replace("Not high-risk: it changes one label\n", "Risk sheet: /no/such.md\n"), "/no/such.md"),
             "task without a goal": (task.replace(goal, ""), "Done when"),
             "task with seven goals": (task + "- More.\n" * 6, None),
             "task with eight goals": (task + "- More.\n" * 7, "7"),

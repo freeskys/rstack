@@ -21,8 +21,9 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 LEVELS = ("Low", "Medium", "High", "Critical")
-SECURITY = ("Critical",) * 4
-SEVERE, MAIN = ("Critical", "High", "Medium", "Medium"), ("High", "High", "Medium", "Medium")
+# One level per trigger, in the order of TRIGGERS.
+SECURITY = ("Critical",) * 5
+SEVERE, MAIN = ("Critical", "High", "High", "Medium", "Medium"), ("High", "High", "Medium", "Medium", "Medium")
 HARMS = {
     "security": (SECURITY, "someone can see or do what they are not allowed to, a secret or private data is exposed, a protection is "
                            "missing or can be bypassed, or a dependency or image has a known vulnerability (CVE)"),
@@ -32,13 +33,14 @@ HARMS = {
     "outage": (SEVERE, "a service stops, or no user can work"),
     "blocked": (MAIN, "a user cannot finish a task the product offers, and no retry, other page, or other device gets it done"),
     "requirement": (MAIN, "a line of `Done when` or an approved requirement is not met, or a required check fails; quote it"),
-    "degraded": ((LEVELS[1], LEVELS[1], LEVELS[0], LEVELS[0]), "wrong, missing, or confusing, but a user can still finish the task or put it right"),
-    "none": ((LEVELS[0],) * 4, "no failure a user meets: polish, naming, or a missing test for code that works"),
+    "degraded": ((LEVELS[1], LEVELS[1], LEVELS[0], LEVELS[0], LEVELS[0]), "wrong, missing, or confusing, but a user can still finish the task or put it right"),
+    "none": ((LEVELS[0],) * 5, "no failure a user meets: polish, naming, or a missing test for code that works"),
 }
 TRIGGERS = {
     "normal": "ordinary use, or an attacker who only needs to try",
-    "condition": "one thing out of the ordinary: a timeout, a restart, two people at once, unusual input, or a person's mistake such as the wrong "
+    "condition": "one thing out of the ordinary that daily use brings: a timeout, a restart, two people at once, or a person's mistake such as the wrong "
                  "target, tab, or setting",
+    "unlikely": "input, a size, or a setup that works as an entry but that none of the first ten real uses would bring; say in the title what it is",
     "rare": "a coincidence that nobody can bring about on purpose: a moment shorter than a second, or two unrelated failures at the same time",
     "precondition": "another defect or already corrupt data must exist first; a person's mistake is a `condition`",
 }

@@ -112,7 +112,7 @@ Start every worker with one command, whatever its harness and model:
 python3 "<directory-of-this-skill>/scripts/start_worker.py" --agent <harness> --model <model> --effort <effort> --worktree <selector> -- --run <run-id> --from <terminal> --spec-file <brief> --task-title <title>
 ```
 
-A task brief needs the lines `Start: <full start commit>`, `Files: <glob>, <glob>`, and `Priority: Launch` or `Priority: Later`, and a `## Done when` list of 1 to 7 results someone can check. `Files:` lists every path the task may change, tests included. A `Later` task also needs `User chose: <their words>`. A brief that changes nothing starts with `# Read-only` instead.
+A task brief needs the lines `Start: <full start commit>`, `Files: <glob>, <glob>`, and `Priority: Launch` or `Priority: Later`, a line `Risk sheet: <path>` or `Not high-risk: <reason>`, and a `## Done when` list of 1 to 7 results someone can check. [Settle risk cases before coding](../rstack-standardize-agent-behavior/SKILL.md#settle-risk-cases-before-coding) says which tasks are high-risk and what the sheet holds. `Files:` lists every path the task may change, tests included. A `Later` task also needs `User chose: <their words>`. A brief that changes nothing starts with `# Read-only` instead.
 
 Number the findings files of one task `<task>-1.json`, `<task>-2.json`, and so on, and keep them: the command counts the rounds from them, not from the title.
 

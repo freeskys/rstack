@@ -7,7 +7,7 @@ after the screen shows that model. Everything after `--` goes to `worker-start` 
 A fix brief whose items differ from the triage of its findings file is refused before anything starts, and so is
 a later review of a fix that has neither a `prove_fix.py` receipt nor a reason for having none. A first review
 needs the output of one real run, or a reason for having none. A task brief needs
-its goal, start commit, allowed files and priority. The findings files already saved show which round is next.
+its goal, start commit, allowed files, priority, and a risk sheet or the reason for having none. The findings files already saved show which round is next.
 `start_worker.py --check <brief>` applies the same rules and starts nothing.
 """
 from __future__ import annotations
@@ -62,6 +62,11 @@ def check_task(text: str) -> None:
                         ("Priority: Launch' or 'Priority: Later", r"(?:Launch|Later)")):
         if not re.search(rf"^{line.split(':')[0]}:[ \t]*{value}[ \t]*$", text, re.MULTILINE):
             raise StartError(f"a task brief needs a line '{line}'")
+    sheet = re.search(r"^Risk sheet:[ \t]*(\S.*?)[ \t]*$", text, re.MULTILINE)
+    if sheet and not Path(sheet.group(1)).is_file():
+        raise StartError(f"no risk sheet at {sheet.group(1)}")
+    if not sheet and not re.search(r"^Not high-risk:[ \t]*\S", text, re.MULTILINE):
+        raise StartError("a task brief needs a line 'Risk sheet: <path>' or 'Not high-risk: <reason>'")
     if re.search(r"^Priority:[ \t]*Later", text, re.MULTILINE) and not re.search(r"^User chose:[ \t]*\S", text, re.MULTILINE):
         raise StartError("this task is for later: ask the user, and add their words in a line 'User chose: <words>'")
 

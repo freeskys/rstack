@@ -32,15 +32,15 @@ class TriageTest(unittest.TestCase):
 
     def test_the_table(self):
         table = {
-            ("security",): ("Critical", "Critical", "Critical", "Critical"),
-            ("data-loss", "money", "irreversible", "outage"): ("Critical", "High", "Medium", "Medium"),
-            ("blocked",): ("High", "High", "Medium", "Medium"),
-            ("degraded",): ("Medium", "Medium", "Low", "Low"),
-            ("none",): ("Low", "Low", "Low", "Low"),
+            ("security",): ("Critical",) * 5,
+            ("data-loss", "money", "irreversible", "outage"): ("Critical", "High", "High", "Medium", "Medium"),
+            ("blocked",): ("High", "High", "Medium", "Medium", "Medium"),
+            ("degraded",): ("Medium", "Medium", "Low", "Low", "Low"),
+            ("none",): ("Low",) * 5,
         }
         for harms, row in table.items():
             for harm in harms:
-                for trigger, expected in zip(("normal", "condition", "rare", "precondition"), row):
+                for trigger, expected in zip(("normal", "condition", "unlikely", "rare", "precondition"), row):
                     with self.subTest(harm=harm, trigger=trigger):
                         code, out, err = self.triage([finding(harm=harm, trigger=trigger)])
                         self.assertEqual((code, err), (0, ""))
@@ -187,7 +187,7 @@ class TriageTest(unittest.TestCase):
         done = subprocess.run([sys.executable, str(SCRIPT), "--questions"], capture_output=True, text=True)
         self.assertEqual(done.returncode, 0)
         for word in ("security", "data-loss", "money", "irreversible", "outage", "blocked", "requirement", "degraded",
-                     "none", "normal", "condition", "rare", "precondition"):
+                     "none", "normal", "condition", "unlikely", "rare", "precondition"):
             self.assertIn(f"`{word}`", done.stdout)
 
 

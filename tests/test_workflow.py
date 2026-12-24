@@ -56,7 +56,7 @@ class WorkflowTest(unittest.TestCase):
         questions = self.script(triage, "--questions")
         first, second = self.notes / "f-1.json", self.notes / "f-2.json"
         self.start(self.note("sheet.md", "# Read-only: compare the risk sheet with the code\n"))
-        task = self.note("task.md", f"# Task: f\nStart: {self.base}\nFiles: src/*, tests/*\nPriority: Launch\n{GOAL}")
+        task = self.note("task.md", f"# Task: f\nStart: {self.base}\nFiles: src/*, tests/*\nPriority: Launch\nNot high-risk: one constant\n{GOAL}")
         self.start(task)
         built = self.commit("src/a.py", "def f(): return 3\n")
 

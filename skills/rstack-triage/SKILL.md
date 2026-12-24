@@ -7,6 +7,8 @@ description: Use when findings from a review, test, scan, or bug report need a s
 
 Nobody types a severity. The reviewer answers what harm a finding does, what triggers it, and what proves it. `scripts/triage.py` works out the severity and the verdict from those answers. A security problem or known vulnerability (CVE) is always Critical.
 
+What blocks is a problem that exposes or loses something, charges or sends it wrongly, or that one of the first ten real uses would meet. Anything else is deferred and stays visible. For a failure that is unlikely, prefer one place that stops and tells the user over a check for each strange input.
+
 1. Put the output of `python3 "<skill-directory>/scripts/triage.py" --questions` in every reviewer brief, with the path of the findings file to write. For a later review, add the earlier findings file.
 2. Run `python3 "<skill-directory>/scripts/triage.py" <findings.json>`, with `--previous <earlier.json>` for a later review. Its verdict is the review's verdict.
 3. Act on its sections:
