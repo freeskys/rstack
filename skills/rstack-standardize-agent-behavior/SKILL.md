@@ -84,7 +84,7 @@ Every repository carries three rules in `AGENTS.md`: sequence diagrams, minimal 
 
 ## Settle risk cases before coding
 
-A task is high-risk when a mistake could give someone access they should not have, mix data that must stay separate, lose or expose data, or cause an effect that cannot be undone. Changes to access control, isolation boundaries, deletion or export, stored data formats, and secrets are high-risk. Before sending its implementation brief, write a risk sheet and save its path in the brief. The sheet has five parts:
+A task is high-risk when a mistake could give someone access they should not have, mix data that must stay separate, lose or expose data, or cause an effect that cannot be undone. Changes to access control, isolation boundaries, deletion or export, stored data formats, and secrets are high-risk. Before sending its implementation brief, write a risk sheet and save its path in the brief. The sheet has five parts, each under a `## <part>` heading; write `none` and why under a part that does not apply:
 
 1. **Never:** each outcome that must not happen, one line each.
 2. **Access:** each kind of caller against each operation, with the expected answer.

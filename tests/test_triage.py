@@ -32,19 +32,49 @@ class TriageTest(unittest.TestCase):
 
     def test_the_table(self):
         table = {
-            ("security",): ("Critical",) * 5,
-            ("data-loss", "money", "irreversible", "outage"): ("Critical", "High", "High", "Medium", "Medium"),
-            ("blocked",): ("High", "High", "Medium", "Medium", "Medium"),
-            ("degraded",): ("Medium", "Medium", "Low", "Low", "Low"),
-            ("none",): ("Low",) * 5,
+            ("security",): ("Critical",) * 4,
+            ("data-loss", "money", "irreversible", "outage"): ("Critical", "High", "Medium", "Medium"),
+            ("blocked",): ("High", "High", "Medium", "Medium"),
+            ("degraded",): ("Medium", "Medium", "Low", "Low"),
+            ("none",): ("Low",) * 4,
         }
         for harms, row in table.items():
             for harm in harms:
-                for trigger, expected in zip(("normal", "condition", "unlikely", "rare", "precondition"), row):
+                for trigger, expected in zip(("normal", "condition", "rare", "precondition"), row):
                     with self.subTest(harm=harm, trigger=trigger):
                         code, out, err = self.triage([finding(harm=harm, trigger=trigger)])
                         self.assertEqual((code, err), (0, ""))
                         self.assertIn(f"[{expected}] F1: a title (src/a.py:3)", out)
+
+    def test_a_size_nobody_reaches_is_measured_not_claimed(self):
+        run = {"command": "review with 59900 backticks", "output": "exit 1"}
+        size = {"what": "backticks in a row", "fails_at": 59900, "largest": 5, "samples": 12,
+                "run": {"command": "longest run in 12 pull requests", "output": "samples 12, largest 5"}}
+        def rate(harm="blocked", trigger="condition", **changes):
+            return self.triage([finding(harm=harm, trigger=trigger, run=run, size={**size, **changes})])
+        for harm, trigger, expected in (("blocked", "condition", "Medium"), ("blocked", "normal", "Medium"), ("degraded", "condition", "Low"),
+                                        ("data-loss", "condition", "High"), ("security", "condition", "Critical")):
+            with self.subTest(harm=harm, trigger=trigger):
+                self.assertIn(f"[{expected}] F1", rate(harm, trigger)[1])
+        near = {"command": "x", "output": "samples 12, largest 5991"}
+        self.assertIn("[High] F1", rate(largest=5991, run=near)[1])
+        exact = {"command": "x", "output": "samples 12, largest 5990"}
+        self.assertIn("[Medium] F1", rate(largest=5990, run=exact)[1])
+        for name, changes, word in (("too few samples", {"samples": 9}, "samples"), ("not in the output", {"largest": 6}, "largest"),
+                                    ("part of another number", {"largest": 1}, "largest"), ("no run", {"run": None}, "run"),
+                                    ("not in the failing run", {"fails_at": 70000}, "fails_at"), ("a word", {"largest": "few"}, "largest"),
+                                    ("nothing named", {"what": ""}, "what")):
+            with self.subTest(name):
+                code, _, err = rate(**changes)
+                self.assertNotEqual(code, 0)
+                self.assertIn(word, err)
+
+    def test_a_new_size_needs_the_new_fact(self):
+        run = {"command": "x 100", "output": "exit 1"}
+        size = {"what": "rows", "fails_at": 100, "largest": 2, "samples": 10, "run": {"command": "count", "output": "10 files, largest 2"}}
+        old = self.write("old.json", [finding(harm="blocked", run=run)])
+        self.assertIn("changed", self.triage([finding(harm="blocked", run=run, size=size)], "--previous", old)[2])
+        self.assertIn("[Medium] F1", self.triage([finding(harm="blocked", run=run, size=size, changed="measured")], "--previous", old)[1])
 
     def test_verdict_and_sections(self):
         code, out, _ = self.triage([finding("L", "none"), finding("H", "blocked"), finding("M")])
@@ -187,7 +217,7 @@ class TriageTest(unittest.TestCase):
         done = subprocess.run([sys.executable, str(SCRIPT), "--questions"], capture_output=True, text=True)
         self.assertEqual(done.returncode, 0)
         for word in ("security", "data-loss", "money", "irreversible", "outage", "blocked", "requirement", "degraded",
-                     "none", "normal", "condition", "unlikely", "rare", "precondition"):
+                     "none", "normal", "condition", "rare", "precondition"):
             self.assertIn(f"`{word}`", done.stdout)
 
 

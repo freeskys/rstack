@@ -28,6 +28,7 @@ TRIAGE = Path(__file__).resolve().parents[2] / "rstack-triage/scripts/triage.py"
 CREATE_SECONDS = 120
 SCREEN_READS = 10
 MOST_GOALS = 7
+SHEET_PARTS = ("Never", "Access", "Stores", "Events", "Open decisions")
 REVIEW_BRIEF = re.compile(r"\A# Review\b")
 FIX_BRIEF = re.compile(r"^#+ Fix(?:$| round\b| these\b| findings\b)", re.MULTILINE)
 
@@ -63,8 +64,13 @@ def check_task(text: str) -> None:
         if not re.search(rf"^{line.split(':')[0]}:[ \t]*{value}[ \t]*$", text, re.MULTILINE):
             raise StartError(f"a task brief needs a line '{line}'")
     sheet = re.search(r"^Risk sheet:[ \t]*(\S.*?)[ \t]*$", text, re.MULTILINE)
-    if sheet and not Path(sheet.group(1)).is_file():
-        raise StartError(f"no risk sheet at {sheet.group(1)}")
+    if sheet:
+        path = Path(sheet.group(1))
+        if not path.is_file():
+            raise StartError(f"no risk sheet at {path}")
+        empty = [part for part in SHEET_PARTS if not re.search(rf"^## {part}\b.*\n\s*(?!#)\S", path.read_text(), re.MULTILINE)]
+        if empty:
+            raise StartError(f"the risk sheet has nothing under: {', '.join(empty)}; write a '## <part>' for each, or 'none' and why")
     if not sheet and not re.search(r"^Not high-risk:[ \t]*\S", text, re.MULTILINE):
         raise StartError("a task brief needs a line 'Risk sheet: <path>' or 'Not high-risk: <reason>'")
     if re.search(r"^Priority:[ \t]*Later", text, re.MULTILINE) and not re.search(r"^User chose:[ \t]*\S", text, re.MULTILINE):

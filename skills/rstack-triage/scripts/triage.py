@@ -3,7 +3,7 @@
 
 Input is a JSON list of findings: id, title, location, harm, trigger, and proof: `run` with `command` and
 `output`, or `quote` for harm `requirement`. `--questions` prints the answers a reviewer can choose from.
-Optional keys: `before`, a run that shows the same failure without the change under review, which puts the finding
+Optional keys: `size`, the measured size a failure needs and the largest one real examples reach, `before`, a run that shows the same failure without the change under review, which puts the finding
 outside its scope, `fixed`, the run that shows the failure is gone, `changed`, why a fact differs from the
 `--previous` review, `from_fix`, a run that shows it worked before the last fix, and the user's own words in
 `approved`, when they choose to fix a finding now, or `accepted`, when they ship with it. The policy file belongs to the user.
@@ -22,8 +22,8 @@ from pathlib import Path
 
 LEVELS = ("Low", "Medium", "High", "Critical")
 # One level per trigger, in the order of TRIGGERS.
-SECURITY = ("Critical",) * 5
-SEVERE, MAIN = ("Critical", "High", "High", "Medium", "Medium"), ("High", "High", "Medium", "Medium", "Medium")
+SECURITY = ("Critical",) * 4
+SEVERE, MAIN = ("Critical", "High", "Medium", "Medium"), ("High", "High", "Medium", "Medium")
 HARMS = {
     "security": (SECURITY, "someone can see or do what they are not allowed to, a secret or private data is exposed, a protection is "
                            "missing or can be bypassed, or a dependency or image has a known vulnerability (CVE)"),
@@ -33,18 +33,19 @@ HARMS = {
     "outage": (SEVERE, "a service stops, or no user can work"),
     "blocked": (MAIN, "a user cannot finish a task the product offers, and no retry, other page, or other device gets it done"),
     "requirement": (MAIN, "a line of `Done when` or an approved requirement is not met, or a required check fails; quote it"),
-    "degraded": ((LEVELS[1], LEVELS[1], LEVELS[0], LEVELS[0], LEVELS[0]), "wrong, missing, or confusing, but a user can still finish the task or put it right"),
-    "none": ((LEVELS[0],) * 5, "no failure a user meets: polish, naming, or a missing test for code that works"),
+    "degraded": ((LEVELS[1], LEVELS[1], LEVELS[0], LEVELS[0]), "wrong, missing, or confusing, but a user can still finish the task or put it right"),
+    "none": ((LEVELS[0],) * 4, "no failure a user meets: polish, naming, or a missing test for code that works"),
 }
 TRIGGERS = {
     "normal": "ordinary use, or an attacker who only needs to try",
-    "condition": "one thing out of the ordinary that daily use brings: a timeout, a restart, two people at once, or a person's mistake such as the wrong "
+    "condition": "one thing out of the ordinary: a timeout, a restart, two people at once, unusual input, or a person's mistake such as the wrong "
                  "target, tab, or setting",
-    "unlikely": "input, a size, or a setup that works as an entry but that none of the first ten real uses would bring; say in the title what it is",
     "rare": "a coincidence that nobody can bring about on purpose: a moment shorter than a second, or two unrelated failures at the same time",
     "precondition": "another defect or already corrupt data must exist first; a person's mistake is a `condition`",
 }
 POLICY = ".rstack-triage.json"
+# A size is out of reach when it fails only at FAR times the largest one found in at least SAMPLES real examples.
+FAR, SAMPLES = 10, 10
 
 
 def questions() -> str:
@@ -56,6 +57,11 @@ def questions() -> str:
     lines += ["", "Proof: `run` with the `command` you ran and the `output` that shows the failure. For `requirement`, `quote` "
               "the requirement instead, and add `source` with the path of the file it stands in: a `## Done when` list or the "
               "repository's rules. A fix list is not a requirement. Leave the proof out when you only read the code.", "",
+              "When a failure needs a large size or number, measure it; do not call it unlikely. Count the same thing in at least "
+              f"{SAMPLES} real examples, such as earlier inputs or files of the repository, and add "
+              '`"size": {"what": "...", "fails_at": <number>, "largest": <number>, "samples": <number>, '
+              '"run": {"command": "...", "output": "..."}}`. The output shows `largest` and `samples`; the finding\'s own `run` shows '
+              "`fails_at`. Without real examples, leave `size` out.", "",
               "Write a JSON list to the findings file you were given:",
               '[{"id": "F1", "title": "...", "location": "path:line", "harm": "...", "trigger": "...", '
               '"run": {"command": "...", "output": "..."}}]',
@@ -70,6 +76,23 @@ def questions() -> str:
               "is the one your brief names for that finding; without one, write `no_receipt` with the reason. If a harm, trigger, "
               "or proof differs, add `changed` with the new fact."]
     return "\n".join(lines)
+
+
+def shows(proof: object, number: int) -> bool:
+    return ran(proof) and str(number) in re.findall(r"\d+", f"{proof['command']} {proof['output']}")
+
+
+def check_size(name: str, item: dict) -> None:
+    size = item["size"] if isinstance(item["size"], dict) else {}
+    if not size.get("what") or not ran(size.get("run")):
+        raise ValueError(f"{name}: size needs what was counted, and the run that counted it")
+    for key, least, proof in (("fails_at", 1, item.get("run")), ("largest", 0, size["run"]), ("samples", SAMPLES, size["run"])):
+        if type(size.get(key)) is not int or size[key] < least or not shows(proof, size[key]):
+            raise ValueError(f"{name}: size.{key} is a whole number of at least {least} that its run shows")
+
+
+def out_of_reach(item: dict) -> bool:
+    return "size" in item and item["size"]["fails_at"] >= FAR * max(item["size"]["largest"], 1)
 
 
 def check(findings: list[dict], previous: list[dict]) -> None:
@@ -93,14 +116,16 @@ def check(findings: list[dict], previous: list[dict]) -> None:
             raise ValueError(f"{name}: before needs the command and the output that show it, and never applies to a requirement")
         if "from_fix" in item and not ran(item["from_fix"]):
             raise ValueError(f"{name}: from_fix needs the command and the output that show it worked before the fix")
+        if "size" in item:
+            check_size(name, item)
         if item.get("accepted") and item.get("approved"):
             raise ValueError(f"{name}: the user either fixes it now (approved) or ships with it (accepted)")
         if "fixed" in item and not ran(item["fixed"]):
             raise ValueError(f"{name}: fixed needs the command and the output that show it")
         old = before.get(name)
-        if old and not item.get("changed") and (any(old[key] != item[key] for key in ("harm", "trigger"))
+        if old and not item.get("changed") and (any(old.get(key) != item.get(key) for key in ("harm", "trigger", "size"))
                                                 or ran(old.get("run")) and not ran(item.get("run"))):
-            raise ValueError(f"{name}: harm, trigger, or proof differs from the earlier review; say in `changed` which fact is new")
+            raise ValueError(f"{name}: harm, trigger, size, or proof differs from the earlier review; say in `changed` which fact is new")
     lost = [name for name, old in before.items() if name not in seen and "fixed" not in old]
     if lost:
         raise ValueError(f"findings of the earlier review are missing: {', '.join(lost)}; copy them, with `fixed` where a run shows it")
@@ -146,6 +171,8 @@ def severity(item: dict, policy: list[dict]) -> str:
     if not ran(item.get("run")) and not ran(item.get("before")) and not item.get("accepted") and item["harm"] != "requirement":
         return "Decide" if row in (SECURITY, SEVERE) else "Low"
     level = row[list(TRIGGERS).index(item["trigger"])]
+    if out_of_reach(item) and row not in (SECURITY, SEVERE):
+        level = min(level, row[-1], key=LEVELS.index)
     if item["harm"] == "none":
         return level
     floors = [rule["minimum"] for rule in policy if rule.get("harm", item["harm"]) == item["harm"]

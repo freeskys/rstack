@@ -94,7 +94,10 @@ class StartWorkerTest(unittest.TestCase):
         third = again.replace("Review 2", "Review 3").replace(str(two), str(three)).replace(str(findings), str(redone))
         third = third.replace(str(three), str(self.root / "redo 3.json"))
         task = f"# Fix the login page\nStart: {sha}\nFiles: src/*, tests/*\nPriority: Launch\nNot high-risk: it changes one label\n{goal}"
-        sheet = f"Risk sheet: {output}\n"
+        parts = {"Never": "no login without a password", "Access": "none", "Stores": "none", "Events": "none", "Open decisions": "none"}
+        for name, left_out in (("sheet.md", ""), ("thin.md", "Events")):
+            (self.root / name).write_text("".join(f"## {part}\n{'' if part == left_out else '- ' + line}\n" for part, line in parts.items()))
+        sheet, thin = (f"Risk sheet: {self.root / name}\n" for name in ("sheet.md", "thin.md"))
         proofs = f"Proof H1: {proved}\nNo proof M2: docs only\n"
         cases = {
             "right": (head + good, None),
@@ -142,6 +145,7 @@ class StartWorkerTest(unittest.TestCase):
             "title without a round": (f"# Review: task 4\nFindings: /new-1.json\n{asked}", "# Review <number>"),
             "task": (task, None),
             "risky task": (task.replace("Not high-risk: it changes one label\n", sheet), None),
+            "task with a thin risk sheet": (task.replace("Not high-risk: it changes one label\n", thin), "Events"),
             "task that does not say its risk": (task.replace("Not high-risk: it changes one label\n", ""), "Risk sheet:"),
             "task without a reason": (task.replace("it changes one label", ""), "Risk sheet:"),
             "task with a lost risk sheet": (task.replace("Not high-risk: it changes one label\n", "Risk sheet: /no/such.md\n"), "/no/such.md"),
