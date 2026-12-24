@@ -5,7 +5,7 @@ rstack is a set of agent skills that standardize coding-agent behavior across ha
 ## Task completion
 
 - Establish the goal, scope, and observable acceptance criteria from the request and repository context. Use the feature's normal entry point to verify the requested behavior when feasible.
-- Once the spec is approved and execution is authorized, own implementation, verification, blocking review fixes, and re-review through delivery without routine human approvals. Progress updates do not pause execution.
+- Once the spec is approved and execution is authorized, own implementation, verification, one round of blocking review fixes, and its re-review through delivery without routine human approvals. Progress updates do not pause execution.
 - Run the [Docker Sandbox preflight](skills/rstack-sandbox/SKILL.md) before execution to select the execution environment.
 - Resolve reversible implementation choices using existing conventions or a small experiment. Escalate unresolved decisions that materially change the user-facing outcome, scope, or authorization. Follow the repository's approval and review requirements.
 - Work through in-scope failures and [blocking review findings](skills/rstack-triage/SKILL.md). Defer advisory findings. Stop when the acceptance criteria and required checks and reviews pass. Keep cleanup tied to a concrete need in the requested change.

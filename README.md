@@ -56,14 +56,14 @@ Every change goes through all of these stages. A stage with nothing to act on is
 | --- | --- | --- |
 | Design | A short design doc. A small, settled change needs none. | [`rstack-minimal-design-docs`](skills/rstack-minimal-design-docs/SKILL.md) |
 | Plan | Each task gets a `Done when` list and a priority: `Launch` now, or `Later` when you choose it. Every written spec and plan has a sequence diagram. | [`rstack-sequence-diagram`](skills/rstack-sequence-diagram/SKILL.md) |
-| Build | One worker per task, inside the files its brief allows. | [`rstack-changes-model`](skills/rstack-changes-model/SKILL.md) |
+| Build | One worker per task, or the agent itself, inside the files the task allows. | [`rstack-changes-model`](skills/rstack-changes-model/SKILL.md) |
 | Review | A fresh reviewer answers fixed questions, and a script works out the verdict. Critical and High block. Medium and Low are deferred. | [`rstack-triage`](skills/rstack-triage/SKILL.md) |
 | Fix once | A second review checks the fixes. If something still blocks, you choose: ship, fix again, or postpone. | [`rstack-proof`](skills/rstack-proof/SKILL.md) |
+| Learn | Lessons go into the plan, and the feature record is closed. | [`rstack-retrospective-memory`](skills/rstack-retrospective-memory/SKILL.md), [`rstack-finish`](skills/rstack-finish/SKILL.md) |
 | Update | An open PR whose base has moved is brought up to date. | [`rstack-modernize`](skills/rstack-modernize/SKILL.md) |
 | Deliver | The reviewed change becomes a PR for you to merge. | [`rstack-pr-handoff`](skills/rstack-pr-handoff/SKILL.md) |
-| Learn | Lessons go into the plan, and the feature record is closed. | [`rstack-retrospective-memory`](skills/rstack-retrospective-memory/SKILL.md), [`rstack-finish`](skills/rstack-finish/SKILL.md) |
 
-A task is accepted only when its review, changed files, and checks all pass for the same commit. Nothing is pushed, opened, or merged without your authorization.
+A task is accepted only when its review, changed files, and checks all pass for the same commit. In Orca workflows a script enforces this. Nothing is pushed, opened, or merged without your authorization.
 
 The agent works on its own between your approval and delivery. It asks only when a decision, a capability, or an authorization is missing. For queued work, see [unattended execution](skills/rstack-standardize-agent-behavior/SKILL.md#optional-unattended-execution).
 

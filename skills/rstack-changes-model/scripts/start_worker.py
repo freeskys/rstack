@@ -7,6 +7,7 @@ after the screen shows that model. Everything after `--` goes to `worker-start` 
 A fix brief whose items differ from the triage of its findings file is refused before anything starts, and so is
 a later review of a fix that has neither a `prove_fix.py` receipt nor a reason for having none. A task brief needs
 its goal, start commit, allowed files and priority. The findings files already saved show which round is next.
+`start_worker.py --check <brief>` applies the same rules and starts nothing.
 """
 from __future__ import annotations
 
@@ -203,6 +204,15 @@ def submitted(orca: str, harness: dict, terminal: str, pause: float) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["--check"] and len(argv) == 2:  # a brief that is sent to a running worker
+        try:
+            Path(argv[1]).read_text()
+            check_brief(["--spec-file", argv[1]])
+        except (OSError, StartError) as error:
+            print(f"refused: {error}")
+            return 1
+        print("accepted")
+        return 0
     split = argv.index("--") if "--" in argv else len(argv)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--agent", required=True)

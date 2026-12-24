@@ -35,7 +35,7 @@ For deployments that need a restricted write boundary, a separate gate holding w
 
 - Before executing approved work, apply the [Docker Sandbox preflight](../rstack-sandbox/SKILL.md). Prefer a private local sandbox when ready for the selected harness. Use guarded host execution when the sandbox is unavailable and host execution is authorized.
 
-- Treat the approved spec and authorization to execute as the handoff. Own implementation, required checks, independent review, in-scope blocker fixes, and re-review through the authorized delivery point without routine human approvals. Resolve reversible decisions and recoverable failures independently. If work requires a material scope decision, unavailable capability, or authorization the agent lacks, preserve evidence and continue any independent work before reporting the blocker.
+- Treat the approved spec and authorization to execute as the handoff. Own implementation, required checks, independent review, one round of in-scope blocker fixes, and its re-review through the authorized delivery point without routine human approvals. Resolve reversible decisions and recoverable failures independently. If work requires a material scope decision, unavailable capability, or authorization the agent lacks, preserve evidence and continue any independent work before reporting the blocker.
 - Follow the owner named in the routing table. If ownership is unclear, choose the applicable Superpowers skill first. Apply this fallback when proposing routing guidance.
 - Use the required core Ponytail skill. Deliver the smallest end-to-end change that meets the approved criteria and reuse existing entry points and tests. Keep work in one task when it can deliver the result on its own. Split only for independently testable results or a required dependency gate. A piece that only the next task can use, such as the backend half of one button, belongs in that task even when it has its own tests. Record unrelated ideas separately. Keep Ponytail's review and audit skills available on request.
 - Use the required RTK tool for routine shell output. Use `rtk bypass <command>` when exact output or full diagnostics are needed. Follow the repository's CodeGraph instructions and trace the path needed to deliver or verify the requested behavior. Widen the search only to resolve a concrete uncertainty.
@@ -50,9 +50,9 @@ Each change goes through these stages in order. None is optional. A stage with n
 | Design | Follow the [minimal design docs](../rstack-minimal-design-docs/SKILL.md) rule. A small, settled change needs no spec or plan. |
 | Plan | Read the matching retrospectives first. Every written spec and plan has a [sequence diagram](../rstack-sequence-diagram/SKILL.md) section. |
 | Build and review | Follow the rules below, with [triage](../rstack-triage/SKILL.md) and [proof](../rstack-proof/SKILL.md). |
+| Learn | Before the PR, set the finished plan to `IMPLEMENTED` with its [retrospective](../rstack-retrospective-memory/SKILL.md), and close the [feature record](../rstack-finish/SKILL.md) when the whole goal is done. Commit only these documents: such a commit needs no new review. |
 | Update | When the change has an open PR and its base has moved, bring it up to date with [rstack-modernize](../rstack-modernize/SKILL.md). |
 | Deliver | Hand the change over with [rstack-pr-handoff](../rstack-pr-handoff/SKILL.md). Omit it when the repository takes no PRs or the user chose another way to deliver. |
-| Learn | When the plan is `IMPLEMENTED`, write its [retrospective](../rstack-retrospective-memory/SKILL.md), and close the [feature record](../rstack-finish/SKILL.md) when the whole goal is done. |
 
 ### Deliver the goal first
 

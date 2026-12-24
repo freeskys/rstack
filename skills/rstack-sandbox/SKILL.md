@@ -42,6 +42,8 @@ Run the agent with `sbx run --name <run-name>-<harness>` or run commands with `s
 
 Commits made in a sandbox reach the host only by fetch. Keep the sandbox running, since fetching fails on a stopped one and does not start it. Check `sbx ls` before each dispatch and before each fetch, and restart a stopped sandbox with `sbx run --detach --name <run-name>-<harness>`. The docs do not say whether an open SSH session keeps a sandbox running or whether SSH starts one. After the first commit, run `git fetch sandbox-<run-name>-<harness>` on the host and confirm that exact commit with `git cat-file -e <sha>`. Review and integrate from `sandbox-<run-name>-<harness>/<branch>`. The docs do not say whether commits in Orca's worktrees appear in the sandbox remote. If the commit is not visible from the host, stop and tell the user: a review gate cannot use commits that stay in the sandbox. In direct-mount mode, also inspect `.git/hooks`, CI config, `Makefile`, package scripts and IDE or AI settings before running modified code; they do not appear in `git diff`.
 
+Findings files and receipts written in a sandbox are not commits, so a fetch does not bring them. Copy each one to the host path its brief names before a script reads it.
+
 ## Clean up
 
 At the finish step, offer to remove each sandbox with `sbx rm` and its Orca SSH target, only after every approved commit from it is integrated on the host. `sbx rm` deletes the VM and the `sandbox-<name>` remote, so unfetched commits are lost. Remove only after the user agrees.
