@@ -21,7 +21,7 @@ Leave one record per feature that someone can read in a year without the plan, t
 | --- | --- | --- |
 | What it does | What a user can do now, where the code starts, and whether it is live | A few sentences |
 | Decisions | Every choice that someone could question later, including risks the user accepted and work the user chose to skip | `- <date>, <user or agent>: <decision>. Why: <reason>.` Keep the finding's name in an entry the script wrote |
-| Known bugs | Add bugs from other sources below the end marker | One line per bug |
+| Known bugs | Add bugs from other sources below the end marker, including a problem you only noticed on the way that is older than the feature | One line per bug, `- [<severity>] <bug> (<path>)`. End it with `, there before this change` when it is older |
 | Your checklist | What only a person can do and no linked checklist has: accounts, servers, payments, approvals, tests on real devices | `- [ ] <action and place>. Done when: <what they can see>.` |
 | Not checked | What no test or run has shown | A list |
 
