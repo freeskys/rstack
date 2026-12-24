@@ -19,7 +19,7 @@ Nobody types a severity. The reviewer answers what harm a finding does, what tri
 
 A rating holds through later reviews. It changes only when a fact does, and the reviewer names that fact in `changed`. The script refuses a later review that drops an earlier finding or its proof; a finding closes only with a `fixed` run. If you disagree with an answer, show the reviewer evidence; do not edit the findings file. The implementer's reasons do not change a finding.
 
-When a deferred finding looks worth fixing now, tell the user its cost and benefit and ask. Put their words in `approved` only after they choose it. Keep one deferred list where the repository tracks follow-up work, and give the user its new entries in the completion report.
+When a deferred finding looks worth fixing now, tell the user its cost and benefit and ask. Put their words in `approved` only after they choose it. Keep one deferred list where the repository tracks follow-up work, and give the user its new entries in the completion report. When the whole goal is done, [rstack-finish](../rstack-finish/SKILL.md) turns it into the feature's known bugs.
 
 Triage a deferred finding again when later work touches that code.
 
