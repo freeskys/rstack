@@ -24,6 +24,10 @@ It runs the command on the fix, then on the old code with the new test files, in
 
 A clone holds only tracked files. Prepare it with `--setup`, for example to link installed dependencies. Name one focused test command, so that the run stays short.
 
+Add `--receipt <file>` to record the result with the exact commits and command. Prove each finding with its own test command on the final commit. The [start command](../rstack-changes-model/SKILL.md#start-and-recover-workers) asks for these receipts before a review of fixes.
+
+The script compares exit codes, so the same code, command, and environment give the same result unless the test itself is unstable. It cannot tell whether the test covers the right problem: that stays with the reviewer.
+
 ## A check result someone wants to reuse
 
 Keep the repository's checks in a file, one `name: command` per line.

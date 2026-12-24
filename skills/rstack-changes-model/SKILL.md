@@ -112,7 +112,7 @@ Start every worker with one command, whatever its harness and model:
 python3 "<directory-of-this-skill>/scripts/start_worker.py" --agent <harness> --model <model> --effort <effort> --worktree <selector> -- --run <run-id> --from <terminal> --spec-file <brief> --task-title <title>
 ```
 
-It refuses a fix brief whose `## Fix` items differ from the [triage](../rstack-triage/SKILL.md) of the findings file it names, a review brief without the triage questions, and a later round that does not name the earlier findings file. From fix round 3 the brief also needs the lines `Last round failed because:` and `Different now:`. For a harness that needs a session first, it also submits a brief that was left in the input box; `"submitted": false` means the worker exists but is not working, so look at its terminal.
+It refuses a fix brief whose `## Fix` items differ from the [triage](../rstack-triage/SKILL.md) of the findings file it names, a review brief without the triage questions, and a later round that does not name the earlier findings file. A review after fixes also names the full commit in a line `Commit: <sha>`, and for every finding that was due a line `Proof <ID>: <receipt>` from [prove_fix.py](../rstack-proof/SKILL.md) or `No proof <ID>: <reason>`. A receipt that is not `PROVED`, is for another commit, or repeats another finding's test command is refused. From fix round 3 the brief also needs the lines `Last round failed because:` and `Different now:`. For a harness that needs a session first, it also submits a brief that was left in the input box; `"submitted": false` means the worker exists but is not working, so look at its terminal.
 
 Everything after `--` goes to `worker-start` unchanged. Add `--orca <executable>` for a workflow-pinned one.
 

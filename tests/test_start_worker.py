@@ -72,6 +72,13 @@ class StartWorkerTest(unittest.TestCase):
         good = "## Fix\n1. [High] H1: t\n   - detail\n2. [Medium, user approved] M2: t\n## Checks\n- lint\n"
         asked = subprocess.run([sys.executable, str(TRIAGE), "--questions"], capture_output=True, text=True, check=True).stdout
         third = head.replace("round 1", "round 3") + f"Previous: {findings}\n"
+        sha, passed = "a" * 40, self.root / "passed.json"
+        passed.write_text(json.dumps([{**facts, "id": "M1", "harm": "degraded"}]))
+        proved, weak = self.root / "h1 proof.json", self.root / "weak.json"
+        for path, result in ((proved, "PROVED"), (weak, "NOT PROVED")):
+            path.write_text(json.dumps({"result": result, "head": sha, "command": ["make", "check"]}))
+        again = f"# Review 2: task 4, fix round 1\nFindings: /new.json\nPrevious: {findings}\nCommit: {sha}\n"
+        proofs = f"Proof H1: {proved}\nNo proof M2: docs only\n"
         cases = {
             "right": (head + good, None),
             "deferred one": (head + good.replace("## Checks", "3. [Medium] M1: small\n## Checks"), "M1"),
@@ -89,7 +96,15 @@ class StartWorkerTest(unittest.TestCase):
             "review": (f"# Review 1: task 4\nFindings: /new.json\n{asked}", None),
             "review without questions": ("# Review 1: task 4\nFindings: /new.json\n", "--questions"),
             "review without file": (f"# Review 1: task 4\n{asked}", "Findings:"),
-            "later review": (f"# Review 2: task 4, fix round 1\nFindings: /new.json\nPrevious: {findings}\n{asked}", None),
+            "later review": (again + proofs + asked, None),
+            "later review, nothing was due": (again.replace(str(findings), str(passed)) + asked, None),
+            "later review, no commit": (again.replace(f"Commit: {sha}\n", "") + proofs + asked, "Commit:"),
+            "later review, a fix left out": (again + proofs.split("\n")[0] + "\n" + asked, "M2"),
+            "later review, no reason": (again + proofs.replace("docs only", "") + asked, "M2"),
+            "later review, lost proof": (again + proofs.replace(str(proved), "/no/such.proof") + asked, "/no/such.proof"),
+            "later review, not proved": (again + proofs.replace(str(proved), str(weak)) + asked, "NOT PROVED"),
+            "later review, proof of another commit": (again.replace(sha, "b" * 40) + proofs + asked, "a" * 40),
+            "later review, one test for two fixes": (again + f"Proof H1: {proved}\nProof M2: {proved}\n" + asked, "own test"),
             "later review alone": (f"# Review 2: task 4\nFindings: /new.json\n{asked}", "Previous:"),
             "later review, lost file": (f"# Review 2\nFindings: /new.json\nPrevious: /no/such.json\n{asked}", "/no/such.json"),
             "task": ("# Fix the login page\n1. Sign in works.\n", None),

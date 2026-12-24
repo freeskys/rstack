@@ -4,7 +4,8 @@
 Most harnesses take the model from `worker-start`. Those in catalog.SESSION_HARNESSES can open on another
 model, so for them this creates a session on the model, opens it in a terminal, and sends the brief only
 after the screen shows that model. Everything after `--` goes to `worker-start` unchanged.
-A fix brief whose items differ from the triage of its findings file is refused before anything starts.
+A fix brief whose items differ from the triage of its findings file is refused before anything starts, and so is
+a later review of a fix that has neither a `prove_fix.py` receipt nor a reason for having none.
 """
 from __future__ import annotations
 
@@ -38,6 +39,43 @@ def run(argv: list[str], **options) -> subprocess.CompletedProcess[str]:
         raise StartError(f"{argv[0]}: {error}") from error
 
 
+def fix_items(text: str) -> set[str]:
+    part = re.search(r"^## Fix\b.*\n((?:(?!## ).*\n?)*)", text, re.MULTILINE)
+    items = re.findall(r"^(?:\d+\.|[-*]) +(.+)", part.group(1), re.MULTILINE) if part else []
+    return {re.split(r":| \(", item, maxsplit=1)[0].strip() for item in items}
+
+
+def check_proofs(text: str, previous: str) -> None:
+    """Each fix of the round before has a receipt for the reviewed commit, or a reason for having none."""
+    done = run([sys.executable, str(TRIAGE), previous])
+    if done.returncode:
+        raise StartError(done.stderr.strip())
+    due = {item.rsplit("] ", 1)[-1] for item in fix_items(done.stdout)}
+    if not due:
+        return
+    commit = re.search(r"^Commit: *([0-9a-f]{40}) *$", text, re.MULTILINE)
+    if not commit:
+        raise StartError("a review of fixes names the full reviewed commit in a line 'Commit: <sha>'")
+    receipts = dict(re.findall(r"^Proof (\S+): *(\S.*?) *$", text, re.MULTILINE))
+    missing = due - receipts.keys() - set(re.findall(r"^No proof (\S+): *\S", text, re.MULTILINE))
+    if missing:
+        raise StartError(f"no proof for {sorted(missing)}: add a line 'Proof <ID>: <receipt of prove_fix.py>' or 'No proof <ID>: <reason>'")
+    commands = {}
+    for name, path in receipts.items():
+        try:
+            receipt = json.loads(Path(path).read_text())
+            result, head, command = receipt["result"], receipt["head"], tuple(receipt["command"])
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise StartError(f"no receipt for {name} at {path}: {error}") from error
+        if result != "PROVED":
+            raise StartError(f"the receipt for {name} says {result}")
+        if head != commit.group(1):
+            raise StartError(f"the receipt for {name} is for commit {head}, not the reviewed one: run prove_fix.py again")
+        if command in commands:
+            raise StartError(f"{commands[command]} and {name} share one test command; each fix needs its own test")
+        commands[command] = name
+
+
 def check_brief(rest: list[str]) -> None:
     path = Path(rest[rest.index("--spec-file") + 1]) if "--spec-file" in rest[:-1] else None
     text = path.read_text() if path and path.is_file() else ""
@@ -56,6 +94,8 @@ def check_brief(rest: list[str]) -> None:
             raise StartError(f"a review brief contains the output of: python3 {TRIAGE} --questions")
         if "Previous" in files and not Path(files["Previous"]).is_file():
             raise StartError(f"no findings file at {files['Previous']}")
+        if "Previous" in files:
+            check_proofs(text, files["Previous"])
         return
     if later and int(later.group(1)) > 2:
         for line in ("Last round failed because:", "Different now:"):
@@ -64,9 +104,7 @@ def check_brief(rest: list[str]) -> None:
     done = run([sys.executable, str(TRIAGE), files["Findings"], *(["--previous", files["Previous"]] if "Previous" in files else [])])
     if done.returncode:
         raise StartError(done.stderr.strip())
-    due, asked = (re.search(r"^## Fix\b.*\n((?:(?!## ).*\n?)*)", source, re.MULTILINE) for source in (done.stdout, text))
-    due, asked = (re.findall(r"^(?:\d+\.|[-*]) +(.+)", part.group(1), re.MULTILINE) if part else [] for part in (due, asked))
-    due, asked = ({re.split(r":| \(", item, maxsplit=1)[0].strip() for item in part} for part in (due, asked))
+    due, asked = fix_items(done.stdout), fix_items(text)
     if due != asked:
         raise StartError(f"'## Fix' differs from the triage of {files['Findings']}: "
                          f"missing {sorted(due - asked)}, not allowed {sorted(asked - due)}")

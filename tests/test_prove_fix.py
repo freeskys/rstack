@@ -1,4 +1,5 @@
 """`prove_fix.py` shows that a test fails without the fix and passes with it."""
+import json
 import os
 import subprocess
 import sys
@@ -72,6 +73,20 @@ class ProveFixTest(unittest.TestCase):
         code, out = self.prove(tests="*.spec.ts")
         self.assertEqual((code, out.splitlines()[0]), (2, "NO RESULT"))
         self.assertIn("*.spec.ts", out)
+
+    def test_the_receipt_names_the_result_and_the_commit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            receipt = Path(tmp, "h1.json")
+            for test, extra, result in ((TEST, (), "PROVED"), (WEAK, (), "NOT PROVED"), (WEAK, ("--setup", "exit 3"), "NO RESULT")):
+                with self.subTest(result):
+                    self.git("reset", "-q", "--hard", self.base)
+                    head = self.fix(test=test)
+                    self.prove(extra=("--receipt", str(receipt), *extra))
+                    self.assertEqual(json.loads(receipt.read_text()), {
+                        "result": result, "base": self.base, "head": head, "tests": ["test_calc.py"],
+                        "command": [sys.executable, "test_calc.py"]})
+            self.prove(extra=("--receipt", str(receipt)), tests="*.spec.ts")
+            self.assertEqual(json.loads(receipt.read_text())["result"], "NO RESULT")
 
     def test_the_checkout_is_untouched(self):
         self.fix()
