@@ -16,10 +16,12 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 LEVELS = ("Low", "Medium", "High", "Critical")
+SECURITY = ("Critical",) * 3
 SEVERE, MAIN = ("Critical", "High", "Medium"), ("High", "High", "Medium")
 HARMS = {
+    "security": (SECURITY, "someone can see or do what they are not allowed to, a secret or private data is exposed, a protection is "
+                           "missing or can be bypassed, or a dependency or image has a known vulnerability (CVE)"),
     "data-loss": (SEVERE, "data is lost, left behind after a deletion, or stored wrong, and nothing in the product shows it or brings it back"),
-    "access": (SEVERE, "someone can see or do what they are not allowed to, or a secret is exposed"),
     "money": (SEVERE, "a price, charge, payout, or tax is wrong"),
     "irreversible": (SEVERE, "a deletion, payment, or message to a person goes to the wrong target, happens twice, or happens without consent"),
     "outage": (SEVERE, "a service stops, or no user can work"),
@@ -89,7 +91,7 @@ def ran(proof: object) -> bool:
 def severity(item: dict, policy: list[dict]) -> str:
     row = HARMS[item["harm"]][0]
     if not ran(item.get("run")) and item["harm"] != "requirement":
-        return "Decide" if row is SEVERE else "Low"
+        return "Decide" if row in (SECURITY, SEVERE) else "Low"
     level = row[list(TRIGGERS).index(item["trigger"])]
     if item["harm"] == "none":
         return level

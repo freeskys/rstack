@@ -83,7 +83,7 @@ A task that is not high-risk needs no sheet. One passing review on its final com
 
 ## Triage findings
 
-Nobody types a severity. The reviewer answers what harm a finding does, what triggers it, and what proves it. `scripts/triage.py` in this skill works out the severity and the verdict from those answers.
+Nobody types a severity. The reviewer answers what harm a finding does, what triggers it, and what proves it. `scripts/triage.py` in this skill works out the severity and the verdict from those answers. A security problem or known vulnerability (CVE) is always Critical.
 
 1. Put the output of `python3 "<skill-directory>/scripts/triage.py" --questions` in every reviewer brief, with the path of the findings file to write. For a later review, add the earlier findings file.
 2. Run `python3 "<skill-directory>/scripts/triage.py" <findings.json>`, with `--previous <earlier.json>` for a later review. Its verdict is the review's verdict.
