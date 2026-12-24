@@ -1,1 +1,4 @@
 __pycache__/
+.archify/
+/rstack-flow.html
+/rstack-dependencies.html
