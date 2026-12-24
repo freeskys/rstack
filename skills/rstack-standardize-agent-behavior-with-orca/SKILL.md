@@ -60,7 +60,7 @@ If Orca reports a hook approval prompt, identify the blocked task and where the 
 
 ## Run workers in a Docker sandbox when `sbx` is installed
 
-Before the first `worker-start` on each execution host, run `rstack-sandbox/tools/detect-sbx.sh`. On `sbx=ready`, prefer the sandbox for supported harnesses and follow the skill for setup and Git handoff. Report unavailable sandbox prerequisites and use the host fallback only where authorized. The destructive command guard stays on for the coordinator and every worker outside a sandbox.
+Before the first `worker-start` on each execution host, run `rstack-sandbox/tools/detect-sbx.sh`. On `sbx=ready`, prefer the sandbox for supported harnesses and follow the skill for setup and Git handoff. On `sbx=inside <name>`, that host is already a sandbox: start its workers there without creating another. Report unavailable sandbox prerequisites and use the host fallback only where authorized. The destructive command guard stays on for the coordinator and every worker outside a sandbox.
 
 ## Check the split before starting a Run
 

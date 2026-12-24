@@ -19,7 +19,7 @@ class SandboxSkillTest(unittest.TestCase):
             self.assertIn(term, SKILL)
 
     def test_detect_sbx_reports_absent_unusable_and_ready(self):
-        def run(version, ls_ok, version_exit=0):
+        def run(version, ls_ok, version_exit=0, **marker):
             with tempfile.TemporaryDirectory() as d:
                 if version:
                     fake = Path(d) / 'sbx'
@@ -32,7 +32,8 @@ class SandboxSkillTest(unittest.TestCase):
                         'fi\nexit 1\n' % (version, version_exit, 0 if ls_ok else 1)
                     )
                     fake.chmod(0o755)
-                env = dict(os.environ, PATH=d + ':/usr/bin:/bin')
+                env = {k: v for k, v in os.environ.items() if k not in ('IS_SANDBOX', 'SANDBOX_NAME')}
+                env.update(marker, PATH=d + ':/usr/bin:/bin')
                 r = subprocess.run(['/bin/sh', str(DETECT)], env=env, capture_output=True, text=True)
                 return r.returncode, r.stdout.strip()
 
@@ -41,6 +42,15 @@ class SandboxSkillTest(unittest.TestCase):
         self.assertEqual(run('v0.56.0', False), (1, 'sbx=unusable login service cooling down'))
         self.assertEqual(run('v0.56.0', True, version_exit=1), (1, 'sbx=unusable cannot read version'))
         self.assertEqual(run('v0.56.0', True), (0, 'sbx=ready'))
+        self.assertEqual(run(None, False, IS_SANDBOX='1', SANDBOX_NAME='kagsa-codex'), (1, 'sbx=inside kagsa-codex'))
+        # People set IS_SANDBOX=1 alone on a normal host, so it proves nothing without the name.
+        self.assertEqual(run(None, False, IS_SANDBOX='1'), (1, 'sbx=absent'))
+        self.assertEqual(run(None, False, SANDBOX_NAME='kagsa-codex'), (1, 'sbx=absent'))
+
+    def test_skill_continues_in_place_when_already_inside_a_sandbox(self):
+        self.assertIn('On `sbx=inside <name>`', SKILL)
+        orca = (ROOT / 'skills/rstack-standardize-agent-behavior-with-orca/SKILL.md').read_text()
+        self.assertIn('On `sbx=inside <name>`', orca)
 
 
 if __name__ == '__main__':
