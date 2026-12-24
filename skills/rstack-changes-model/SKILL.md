@@ -112,7 +112,7 @@ Start every worker with one command, whatever its harness and model:
 python3 "<directory-of-this-skill>/scripts/start_worker.py" --agent <harness> --model <model> --effort <effort> --worktree <selector> -- --run <run-id> --from <terminal> --spec-file <brief> --task-title <title>
 ```
 
-It refuses a fix brief whose `## Fix` items differ from the [triage](../rstack-standardize-agent-behavior/SKILL.md#triage-findings) of the findings file it names, a review brief without the triage questions, and a later round that does not name the earlier findings file. For a harness that needs a session first, it also submits a brief that was left in the input box; `"submitted": false` means the worker exists but is not working, so look at its terminal.
+It refuses a fix brief whose `## Fix` items differ from the [triage](../rstack-triage/SKILL.md) of the findings file it names, a review brief without the triage questions, and a later round that does not name the earlier findings file. From fix round 3 the brief also needs the lines `Last round failed because:` and `Different now:`. For a harness that needs a session first, it also submits a brief that was left in the input box; `"submitted": false` means the worker exists but is not working, so look at its terminal.
 
 Everything after `--` goes to `worker-start` unchanged. Add `--orca <executable>` for a workflow-pinned one.
 

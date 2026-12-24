@@ -19,7 +19,7 @@ Reuse existing installations. Ask before changing repository instructions.
    install option and ask before installing it.
 2. Install rstack-standardize-agent-behavior, rstack-changes-model,
    rstack-pr-handoff, rstack-sequence-diagram, rstack-minimal-design-docs, and
-   rstack-retrospective-memory, and rstack-sandbox from https://github.com/freeskys/rstack
+   rstack-retrospective-memory, rstack-sandbox, rstack-triage, and rstack-proof from https://github.com/freeskys/rstack
    with the Skills CLI. In orca mode, also install rstack-standardize-agent-behavior-with-orca.
 3. Install Superpowers from https://github.com/obra/superpowers and core Ponytail from
    https://github.com/DietrichGebert/ponytail, using each agent's installer or the Skills CLI.
@@ -48,7 +48,7 @@ npx skills@latest add freeskys/rstack --global --skill '*' \
   --agent claude-code codex opencode antigravity pi kilo grok
 ```
 
-One skill: `--skill rstack-changes-model` or `--skill rstack-standardize-agent-behavior`. The Orca audit needs both audit skills. The validator ships with the base skill.
+One skill: `--skill rstack-changes-model` or `--skill rstack-standardize-agent-behavior`. The Orca audit needs both audit skills. Reviews and worker starts use `rstack-triage`, and fixes and merge gates use `rstack-proof`. The validator ships with the base skill.
 
 ## Install for OpenCode
 
@@ -98,6 +98,15 @@ Audit reports distinguish static checks from live discovery, launch compatibilit
 ## Docker sandboxes
 
 Run the [`rstack-sandbox` preflight](skills/rstack-sandbox/SKILL.md) before execution, with or without Orca. Its `tools/detect-sbx.sh` checks `sbx --version` and `sbx --no-input ls --quiet`, then reports `sbx=ready`, `sbx=unusable <reason>`, or `sbx=absent`. Prefer a private `--clone` for supported tasks when the sandbox is ready. Use the host fallback only when authorized, with the destructive command guard on. This workflow uses [local Docker Sandboxes](https://docs.docker.com/sandboxes-cli/get-started/).
+
+## Checks a script decides
+
+Both skills work alone and inside the other workflows. They need `python3` and `git`.
+
+| Claude Code / Kilo Code | Codex | What it does |
+| --- | --- | --- |
+| [`/rstack-triage`](skills/rstack-triage/SKILL.md) | `$rstack-triage` | Works out the severity of findings and the verdict of a review from answered questions. |
+| [`/rstack-proof`](skills/rstack-proof/SKILL.md) | `$rstack-proof` | Shows that a fix's tests fail without it, and whether an earlier check result still counts. |
 
 ## Optional workflow skills and rules
 

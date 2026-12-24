@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "skills/rstack-changes-model/scripts/start_worker.py"
-TRIAGE = SCRIPT.parents[2] / "rstack-standardize-agent-behavior/scripts/triage.py"
+TRIAGE = SCRIPT.parents[2] / "rstack-triage/scripts/triage.py"
 
 FAKE = '''#!{python}
 import json, os, sys
@@ -71,6 +71,7 @@ class StartWorkerTest(unittest.TestCase):
         brief, head = self.root / "brief.md", f"# Fix round 1\nFindings: {findings}\n"
         good = "## Fix\n1. [High] H1: t\n   - detail\n2. [Medium, user approved] M2: t\n## Checks\n- lint\n"
         asked = subprocess.run([sys.executable, str(TRIAGE), "--questions"], capture_output=True, text=True, check=True).stdout
+        third = head.replace("round 1", "round 3") + f"Previous: {findings}\n"
         cases = {
             "right": (head + good, None),
             "deferred one": (head + good.replace("## Checks", "3. [Medium] M1: small\n## Checks"), "M1"),
@@ -82,6 +83,9 @@ class StartWorkerTest(unittest.TestCase):
             "no list": (head + "Fix exactly these:\n1. [High] H1\n", "H1"),
             "second round": (head.replace("round 1", "round 2") + f"Previous: {findings}\n" + good, None),
             "second round alone": (head.replace("round 1", "round 2") + good, "Previous:"),
+            "third round": (third + "Last round failed because: it merged two edits\nDifferent now: no merge\n" + good, None),
+            "third round, same again": (third + good, "Last round failed because:"),
+            "third round, half an answer": (third + "Last round failed because: x\nDifferent now:\n" + good, "Different now:"),
             "review": (f"# Review 1: task 4\nFindings: /new.json\n{asked}", None),
             "review without questions": ("# Review 1: task 4\nFindings: /new.json\n", "--questions"),
             "review without file": (f"# Review 1: task 4\n{asked}", "Findings:"),

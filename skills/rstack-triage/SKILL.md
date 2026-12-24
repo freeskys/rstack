@@ -1,0 +1,26 @@
+---
+name: rstack-triage
+description: Use when findings from a review, test, scan, or bug report need a severity, a verdict, or a decision about what to fix now, including re-reviews and reviewers who disagree.
+---
+
+# Triage findings
+
+Nobody types a severity. The reviewer answers what harm a finding does, what triggers it, and what proves it. `scripts/triage.py` works out the severity and the verdict from those answers. A security problem or known vulnerability (CVE) is always Critical.
+
+1. Put the output of `python3 "<skill-directory>/scripts/triage.py" --questions` in every reviewer brief, with the path of the findings file to write. For a later review, add the earlier findings file.
+2. Run `python3 "<skill-directory>/scripts/triage.py" <findings.json>`, with `--previous <earlier.json>` for a later review. Its verdict is the review's verdict.
+3. Act on its sections:
+
+| Section | What it holds | Action |
+| --- | --- | --- |
+| Fix | Critical and High, and any finding the user chose | Fix before the task is accepted |
+| Decide | Severe harm that nobody has shown to happen | Prove it with a run, or ask the user |
+| Deferred | Medium and Low | Leave it, however small the fix is |
+
+A rating holds through later reviews. It changes only when a fact does, and the reviewer names that fact in `changed`. The script refuses a later review that drops an earlier finding or its proof; a finding closes only with a `fixed` run. If you disagree with an answer, show the reviewer evidence; do not edit the findings file. The implementer's reasons do not change a finding.
+
+When a deferred finding looks worth fixing now, tell the user its cost and benefit and ask. Put their words in `approved` only after they choose it. Keep one deferred list where the repository tracks follow-up work, and give the user its new entries in the completion report.
+
+Triage a deferred finding again when later work touches that code.
+
+`.rstack-triage.json` in the repository root raises severities for that project, for example `[{"paths": "src/payments/*", "minimum": "High"}, {"harm": "money", "minimum": "Critical"}]`. The user owns it: propose a change, but do not make one unasked.

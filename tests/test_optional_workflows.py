@@ -50,7 +50,8 @@ class OptionalWorkflowTest(unittest.TestCase):
             self.assertIn(term, brief)
 
     def test_findings_are_triaged_and_medium_and_low_are_deferred_by_default(self):
-        section = BASE.split('## Triage findings', 1)[1].split('\n## ', 1)[0]
+        self.assertIn('../rstack-triage/SKILL.md', BASE.split('## Triage findings', 1)[1].split('\n## ', 1)[0])
+        section = (ROOT / 'skills/rstack-triage/SKILL.md').read_text()
         rows = {line.split('|')[1].strip(): line for line in section.splitlines() if line.startswith('| ')}
         self.assertIn('Critical and High', rows['Fix'])
         self.assertIn('ask the user', rows['Decide'])

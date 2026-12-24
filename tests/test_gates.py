@@ -7,11 +7,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1] / "skills/rstack-standardize-agent-behavior-with-orca/scripts"
+SKILLS = Path(__file__).resolve().parents[1] / "skills"
+HOME = {"merge_gates.py": "rstack-proof"}
 
 
 def run(script, *args, cwd=None):
-    r = subprocess.run([sys.executable, str(SCRIPTS / script), *args], cwd=cwd, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, str(SKILLS / HOME.get(script, "rstack-standardize-agent-behavior-with-orca") / "scripts" / script), *args], cwd=cwd, capture_output=True, text=True)
     return r.returncode, r.stdout + r.stderr
 
 
@@ -72,41 +73,98 @@ class MergeGatesTest(Repo):
         self.assertEqual(code, 0, out)
 
 
-class GateResolveTest(Repo):
-    def verdict(self, commit, verdict="PASS"):
-        self.write("v.json", json.dumps({"commit": commit, "verdict": verdict, "findings": []}))
+    def gates(self, *args, text="ok: true\nslow: sleep 0.4\nslower: sleep 0.4\n"):
+        self.write("gates.txt", text)
+        return run("merge_gates.py", "gates.txt", *args, cwd=self.dir)
 
-    def resolve(self, into, *extra):
-        return run("gate_resolve.py", "--gate", "gate_1", "--verdict", "v.json", "--into", into, "--dry-run", *extra, cwd=self.dir)
+    def test_a_receipt_holds_only_for_the_same_code_and_commands(self):
+        self.assertEqual(self.gates("--receipt", "r.json")[0], 0)
+        self.assertEqual(self.gates("--check", "r.json"), (0, "CURRENT ok\nCURRENT slow\nCURRENT slower\n"))
+        self.assertIn("MISSING new", self.gates("--check", "r.json", text="new: true\n")[1])
+        code, out = self.gates("--check", "r.json", text="ok: true || true\n")
+        self.assertEqual(code, 1)
+        self.assertIn("OTHER COMMAND ok", out)
+        self.write("a.txt", "edited")
+        self.assertEqual(self.gates("--check", "r.json")[0], 2)
+        self.git("commit", "-qam", "edit")
+        code, out = self.gates("--check", "r.json")
+        self.assertEqual(code, 1)
+        self.assertIn("OUT OF DATE ok", out)
 
-    def test_pass_on_integrated_commit_would_resolve(self):
-        head = self.commit("b.txt")
-        self.verdict(head)
-        code, out = self.resolve("HEAD")
+    def test_a_failed_gate_never_becomes_current(self):
+        self.assertEqual(self.gates("--receipt", "r.json", text="bad: false\n")[0], 1)
+        code, out = self.gates("--check", "r.json", text="bad: false\n")
+        self.assertEqual(code, 1)
+        self.assertIn("FAILED bad", out)
+
+    def test_no_receipt_for_uncommitted_code_or_a_gate_that_edits(self):
+        self.write("a.txt", "edited")
+        code, out = self.gates("--receipt", "r.json")
+        self.assertEqual(code, 2)
+        self.assertIn("a.txt", out)
+        self.git("commit", "-qam", "edit")
+        code, out = self.gates("--receipt", "r.json", text="fmt: echo more >> a.txt\n")
+        self.assertEqual(code, 2)
+        self.assertFalse((self.dir / "r.json").exists())
+
+    def test_a_receipt_holds_no_output(self):
+        self.gates("--receipt", "r.json", text="leak: echo hunter2-$((40+2))\n")
+        self.assertNotIn("hunter2-42", (self.dir / "r.json").read_text())
+
+    def test_jobs_run_at_the_same_time_and_print_in_order(self):
+        text = "a: until [ -e b.up ]; do sleep 0.05; done\nb: touch b.up\n"
+        code, out = self.gates("--jobs", "2", text=text)
         self.assertEqual(code, 0, out)
-        self.assertIn("gate-resolve", out)
+        self.assertLess(out.index("PASS a"), out.index("PASS b"))
 
-    def test_changes_needed_refuses(self):
+
+class GateResolveTest(Repo):
+    def findings(self, *harms, name="f.json", **more):
+        run = {"command": "make check", "output": "wrong"}
+        self.write(name, json.dumps([{"id": f"F{n}", "title": "t", "location": "a:1", "harm": harm, "trigger": "normal", "run": run, **more}
+                                     for n, harm in enumerate(harms)]))
+
+    def resolve(self, commit, into, *extra):
+        return run("gate_resolve.py", "--gate", "gate_1", "--findings", "f.json", "--commit", commit, "--into", into, "--dry-run",
+                   *extra, cwd=self.dir)
+
+    def test_an_integrated_commit_without_blockers_would_resolve(self):
         head = self.commit("b.txt")
-        self.verdict(head, "CHANGES NEEDED")
-        code, out = self.resolve("HEAD")
+        for harms in ((), ("degraded", "none")):
+            self.findings(*harms)
+            for sha in (head, head[:8]):
+                code, out = self.resolve(sha, "HEAD")
+                self.assertEqual(code, 0, out)
+                self.assertIn("gate-resolve", out)
+
+    def test_the_triage_decides_not_a_typed_verdict(self):
+        head = self.commit("b.txt")
+        self.findings("blocked", verdict="PASS")
+        code, out = self.resolve(head, "HEAD")
         self.assertEqual(code, 1, out)
-        self.assertIn("verdict", out)
+        self.assertIn("CHANGES NEEDED", out)
+        self.findings("security", run=None)
+        self.assertIn("DECISION NEEDED", self.resolve(head, "HEAD")[1])
+
+    def test_a_dropped_finding_or_unreadable_file_refuses(self):
+        head = self.commit("b.txt")
+        self.findings("blocked", name="old.json")
+        self.findings()
+        code, out = self.resolve(head, "HEAD", "--previous", "old.json")
+        self.assertEqual(code, 1, out)
+        self.assertIn("F0", out)
+        self.write("f.json", "PASS")
+        self.assertEqual(self.resolve(head, "HEAD")[0], 1)
 
     def test_commit_not_in_ref_refuses(self):
         self.git("checkout", "-q", "-b", "other")
         head = self.commit("b.txt")
         self.git("checkout", "-q", "main")
-        self.verdict(head)
-        code, out = self.resolve("main")
+        self.findings()
+        code, out = self.resolve(head, "main")
         self.assertEqual(code, 1, out)
         self.assertIn("not in", out)
-
-    def test_short_sha_in_verdict_is_accepted(self):
-        head = self.commit("b.txt")
-        self.verdict(head[:8])
-        code, out = self.resolve("HEAD")
-        self.assertEqual(code, 0, out)
+        self.assertEqual(self.resolve("nope", "main")[0], 1)
 
 
 if __name__ == "__main__":

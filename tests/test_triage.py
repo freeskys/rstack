@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "skills/rstack-standardize-agent-behavior/scripts/triage.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "skills/rstack-triage/scripts/triage.py"
 RUN = {"command": "make check", "output": "row missing"}
 
 

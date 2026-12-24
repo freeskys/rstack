@@ -19,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from catalog import SESSION_HARNESSES, resolve_orca_cli  # noqa: E402
 
-TRIAGE = Path(__file__).resolve().parents[2] / "rstack-standardize-agent-behavior/scripts/triage.py"
+TRIAGE = Path(__file__).resolve().parents[2] / "rstack-triage/scripts/triage.py"
 
 CREATE_SECONDS = 120
 SCREEN_READS = 10
@@ -57,6 +57,10 @@ def check_brief(rest: list[str]) -> None:
         if "Previous" in files and not Path(files["Previous"]).is_file():
             raise StartError(f"no findings file at {files['Previous']}")
         return
+    if later and int(later.group(1)) > 2:
+        for line in ("Last round failed because:", "Different now:"):
+            if not re.search(rf"^{line} *\S", text, re.MULTILINE):
+                raise StartError(f"two fix rounds did not settle this: from round 3 a line '{line} <reason>' is needed, or ask the user")
     done = run([sys.executable, str(TRIAGE), files["Findings"], *(["--previous", files["Previous"]] if "Previous" in files else [])])
     if done.returncode:
         raise StartError(done.stderr.strip())
