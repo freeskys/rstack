@@ -80,7 +80,11 @@ class StartWorkerTest(unittest.TestCase):
         second = f"# Fix round 2\nFindings: {redone}\nPrevious: {self.root / 'redo 1.json'}\n"
         chose, why = "User chose: fix it, launch can wait\n", "Last round failed because: it merged two edits\nDifferent now: no merge\n"
         goal = "## Done when\n- Sign in works.\n"
-        asked = goal + asked
+        output = self.root / "real run.txt"
+        output.write_text("exit 0\n")
+        (self.root / "empty.txt").write_text("")
+        unrun, ran = goal + asked, f"Real run: {output}\n"
+        asked = ran + unrun
         sha, passed = "a" * 40, self.root / "passed 1.json"
         passed.write_text(json.dumps([{**facts, "id": "M1", "harm": "degraded"}]))
         proved, weak = self.root / "h1 proof.json", self.root / "weak.json"
@@ -106,13 +110,18 @@ class StartWorkerTest(unittest.TestCase):
             "second round, same again": (second + chose + good, "Last round failed because:"),
             "second round, half an answer": (second + chose + "Last round failed because: x\nDifferent now:\n" + good, "Different now:"),
             "review": (f"# Review 1: task 4\nFindings: /new-1.json\n{asked}", None),
-            "review without questions": ("# Review 1: task 4\nFindings: /new-1.json\n" + goal, "--questions"),
+            "review, nothing to run": (f"# Review 1: task 4\nFindings: /new-1.json\nNo real run: docs only\n{unrun}", None),
+            "review before a real run": (f"# Review 1: task 4\nFindings: /new-1.json\n{unrun}", "Real run:"),
+            "review, no reason": (f"# Review 1: task 4\nFindings: /new-1.json\nNo real run:\n{unrun}", "Real run:"),
+            "review, lost real run": (f"# Review 1: task 4\nFindings: /new-1.json\nReal run: /no/such.txt\n{unrun}", "/no/such.txt"),
+            "review, empty real run": (f"# Review 1: task 4\nFindings: /new-1.json\nReal run: {self.root / 'empty.txt'}\n{unrun}", "empty.txt"),
+            "review without questions": ("# Review 1: task 4\nFindings: /new-1.json\n" + ran + goal, "--questions"),
             "review without a goal": (f"# Review 1: task 4\nFindings: /new-1.json\n{asked.replace(goal, '')}", "Done when"),
             "review with an empty goal": (f"# Review 1: task 4\nFindings: /new-1.json\n{asked.replace('- Sign in works.', '')}", "Done when"),
             "third review": (third + chose + proofs + asked, None),
             "third review, nobody asked the user": (third + proofs + asked, "User chose:"),
             "review without file": (f"# Review 1: task 4\n{asked}", "Findings:"),
-            "later review": (again + proofs + asked, None),
+            "later review": (again + proofs + unrun, None),
             "later review, nothing was due": (again.replace(str(findings), str(passed)).replace(str(two), str(self.root / "passed 2.json")) + asked, None),
             "later review, no commit": (again.replace(f"Commit: {sha}\n", "") + proofs + asked, "Commit:"),
             "later review, a fix left out": (again + proofs.split("\n")[0] + "\n" + asked, "M2"),

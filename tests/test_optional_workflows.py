@@ -65,6 +65,7 @@ class OptionalWorkflowTest(unittest.TestCase):
         rules = (ROOT / 'skills/rstack-standardize-agent-behavior/references/repository-rules.md').read_text()
         worker = rules.split('<!-- rstack:orca-worker-rules -->', 1)[1].split('````', 1)[0]
         self.assertIn('file-editing tool', worker)
+        self.assertIn('Leave your scratch files', worker)
 
     def test_worker_rules_live_in_agents_md_and_briefs_carry_only_the_delta(self):
         section = ORCA.split('## Brief workers and verify handoffs', 1)[1].split('\n## ', 1)[0]

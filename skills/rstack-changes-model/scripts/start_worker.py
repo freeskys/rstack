@@ -5,7 +5,8 @@ Most harnesses take the model from `worker-start`. Those in catalog.SESSION_HARN
 model, so for them this creates a session on the model, opens it in a terminal, and sends the brief only
 after the screen shows that model. Everything after `--` goes to `worker-start` unchanged.
 A fix brief whose items differ from the triage of its findings file is refused before anything starts, and so is
-a later review of a fix that has neither a `prove_fix.py` receipt nor a reason for having none. A task brief needs
+a later review of a fix that has neither a `prove_fix.py` receipt nor a reason for having none. A first review
+needs the output of one real run, or a reason for having none. A task brief needs
 its goal, start commit, allowed files and priority. The findings files already saved show which round is next.
 `start_worker.py --check <brief>` applies the same rules and starts nothing.
 """
@@ -115,6 +116,18 @@ def check_proofs(text: str, previous: str) -> None:
         commands[command] = name
 
 
+def check_real_run(text: str) -> None:
+    """Stubs accept a command that the real program refuses, so the first review starts from one real run."""
+    found = re.search(r"^Real run: *(\S.*?) *$", text, re.MULTILINE)
+    if found:
+        path = Path(found.group(1))
+        if not path.is_file() or not path.stat().st_size:
+            raise StartError(f"no output of a real run at {path}")
+    elif not re.search(r"^No real run: *\S", text, re.MULTILINE):
+        raise StartError("run the change once for real before its first review: add a line 'Real run: <file with the command and its output>' "
+                         "or 'No real run: <reason>'")
+
+
 def check_brief(rest: list[str]) -> None:
     path = Path(rest[rest.index("--spec-file") + 1]) if "--spec-file" in rest[:-1] else None
     text = path.read_text() if path and path.is_file() else ""
@@ -142,6 +155,8 @@ def check_brief(rest: list[str]) -> None:
         questions = run([sys.executable, str(TRIAGE), "--questions"]).stdout.strip()
         if not questions or questions not in text:
             raise StartError(f"a review brief contains the output of: python3 {TRIAGE} --questions")
+        if number == 1:
+            check_real_run(text)
         if "Previous" in files and not Path(files["Previous"]).is_file():
             raise StartError(f"no findings file at {files['Previous']}")
         if "Previous" in files:

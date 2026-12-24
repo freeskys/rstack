@@ -60,7 +60,7 @@ class WorkflowTest(unittest.TestCase):
         self.start(task)
         built = self.commit("src/a.py", "def f(): return 3\n")
 
-        self.start(self.note("r1.md", f"# Review 1\nFindings: {first}\n{GOAL}{questions}"))
+        self.start(self.note("r1.md", f"# Review 1\nFindings: {first}\nReal run: {self.note('run.txt', 'f() -> 3')}\n{GOAL}{questions}"))
         wrong = {"id": "F1", "title": "wrong value", "location": "src/a.py:1", "harm": "requirement", "trigger": "normal",
                  "quote": "function f returns two", "source": task, "run": RUN}
         self.note("f-1.json", [wrong])
