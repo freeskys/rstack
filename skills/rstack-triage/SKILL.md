@@ -14,12 +14,12 @@ Nobody types a severity. The reviewer answers what harm a finding does, what tri
 | Section | What it holds | Action |
 | --- | --- | --- |
 | Fix | Critical and High, and any finding the user chose | Fix before the task is accepted |
-| Decide | Severe harm that nobody has shown to happen | Prove it with a run, or ask the user |
+| Decide | Severe harm that nobody has shown to happen | Run a focused check first. If a decision, capability, or authorization still blocks delivery and requires human input, ask the user |
 | Deferred | Medium and Low | Leave it, however small the fix is |
 
 A rating holds through later reviews. It changes only when a fact does, and the reviewer names that fact in `changed`. The script refuses a later review that drops an earlier finding or its proof; a finding closes only with a `fixed` run. If you disagree with an answer, show the reviewer evidence; do not edit the findings file. The implementer's reasons do not change a finding.
 
-When a deferred finding looks worth fixing now, tell the user its cost and benefit and ask. Put their words in `approved` only after they choose it. Keep one deferred list where the repository tracks follow-up work, and give the user its new entries in the completion report. When the whole goal is done, [rstack-finish](../rstack-finish/SKILL.md) turns it into the feature's known bugs.
+Keep one deferred list where the repository tracks follow-up work. Continue delivery and report new entries together in the completion report. Put the user's words in `approved` only after they choose it. When the whole goal is done, [rstack-finish](../rstack-finish/SKILL.md) turns the deferred list into the feature's known bugs.
 
 Triage a deferred finding again when later work touches that code.
 

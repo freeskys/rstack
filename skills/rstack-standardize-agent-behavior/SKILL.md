@@ -43,7 +43,7 @@ For deployments that need a restricted write boundary, a separate gate holding w
 
 ### Brief workers
 
-Agree on observable acceptance criteria during planning. For a small, settled change, capture them in the task brief. For a multi-task plan, record the overall outcome in the plan and give each task its own verifiable contribution. Carry those criteria through execution and review. Reopen them only when new evidence reveals a material decision about the approved outcome or scope.
+During planning, agree on the observable outcome, the constraints that must still hold, and the evidence that will prove them. For a small, settled change, capture them in the task brief. For a multi-task plan, record the overall outcome in the plan and give each task its own verifiable contribution. Carry those criteria through execution and review. Reopen them only when new evidence reveals a material decision about the approved outcome or scope.
 
 Start delegated tasks and independent reviews in a fresh context, using the harness's no-history option when available. Give the worker the approved goal, scope, relevant constraints, exact checkout or diff, verification criteria, and pointers to the spec or evidence it needs. Keep coordinator transcripts, unrelated plans, and full passing logs out of the brief. For continuation in a new context, use the model-switch handoff below. When only review remains, brief a read-only reviewer on the exact revision and outstanding findings and reuse applicable verification evidence. Follow the repository's rules for when checks must run again.
 
@@ -87,11 +87,13 @@ Triage every finding from a review, a test, or the work itself with [rstack-tria
 
 ## Define and report verification
 
+Before final verification, inspect your diff once against the approved scope and nearby code. Remove newly introduced dead code, unnecessary wrappers, narrating comments, and checks made redundant by an enforced invariant. Preserve required behavior, compatibility, trust-boundary validation, recovery paths, and comments that explain real constraints. Run the required checks on the resulting diff before handing it off for review.
+
 Record the revision or working tree scope, the command or observed assertion, and the result for each required check. For cross-repository work, record evidence per repository and name outstanding checks before claiming completion. For rollback, verify the state the rollback promises to restore.
 
 During debugging, distinguish the observed symptom from the cause. For cancellation or timeout, trace the earliest failing boundary and the originating context or deadline. Check version-specific library claims against the pinned dependency source or a focused test.
 
-When briefing an implementation task, state the behavior that must hold, the entry point users or CI actually invoke, and the applicable repository checks. Match the test to the behavior. For a CLI change involving flags or exit codes, run the command and assert its output and exit status. Make the condition under test the only reason the command can fail. When an entry point, export, or interface changes, run the repository suite that covers its known callers before requesting review.
+When briefing an implementation task, state the behavior that must hold, the entry point users or CI actually invoke, and the applicable repository checks. Start with the smallest check that proves the behavior through that entry point. Widen verification when a required check or concrete risk calls for it. For a CLI change involving flags or exit codes, run the command and assert its output and exit status. Make the condition under test the only reason the command can fail. When an entry point, export, or interface changes, run the repository suite that covers its known callers before requesting review.
 
 In the existing completion report, identify the verified commit SHA or local working tree and give the commands run against it and their results. Name any required check that could not run and why. If a hook was blocked, identify the check it would have run and report any equivalent check run directly.
 
