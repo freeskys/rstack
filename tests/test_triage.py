@@ -68,6 +68,24 @@ class TriageTest(unittest.TestCase):
         self.assertIn("[Low] F1", self.triage([finding(harm="blocked", run=None)])[1])
         self.assertIn("[Low] F1", self.triage([finding(harm="blocked", run={"command": "x", "output": ""})])[1])
 
+    def test_a_failure_from_before_the_change_is_outside_unless_the_user_chose_it(self):
+        old = finding(harm="security", before=RUN)
+        out = self.triage([old])[1]
+        self.assertEqual(out.splitlines()[0], "Verdict: PASS")
+        self.assertIn("## Outside\n1. [Critical] F1", out)
+        self.assertNotIn("## Fix", out)
+        chosen = self.triage([{**old, "approved": "fix it here"}])[1]
+        self.assertEqual(chosen.splitlines()[0], "Verdict: CHANGES NEEDED")
+        self.assertIn("## Fix\n1. [Critical, user approved] F1", chosen)
+        self.assertIn("## Outside\n1. [Critical] F1", self.triage([{**old, "run": None}])[1])
+
+    def test_outside_needs_a_run_and_never_holds_a_requirement(self):
+        for bad in (finding(before="it was there"), finding(before={"command": "x", "output": ""}),
+                    finding(harm="requirement", quote="Every write asks for a reason", before=RUN)):
+            code, _, err = self.triage([bad])
+            self.assertEqual(code, 2)
+            self.assertIn("F1: before", err)
+
     def test_a_typed_severity_or_unknown_answer_is_refused(self):
         for bad, word in ((finding(severity="Low"), "severity"), (finding(harm="bad"), "harm"),
                           (finding(trigger="rare"), "trigger"), (finding(id=""), "id")):

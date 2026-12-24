@@ -51,6 +51,11 @@ class FeatureRecordTest(unittest.TestCase):
         self.fill()
         self.assertEqual(self.call("--findings", web, "--findings", api, "--check"), (0, "COMPLETE\n"))
 
+    def test_a_problem_from_before_the_change_is_a_known_bug_marked_as_such(self):
+        web = self.findings("web", finding("F1", "security", before=RUN))
+        self.assertEqual(self.call("--findings", web)[0], 0)
+        self.assertRegex(self.record.read_text(), r"- \[Critical\] web F1: .*, there before this change\n")
+
     def test_an_update_changes_only_the_generated_bugs(self):
         self.call("--findings", self.findings("web", finding("F1"), finding("F2")))
         self.fill()

@@ -3,7 +3,8 @@
 
 Input is a JSON list of findings: id, title, location, harm, trigger, and proof: `run` with `command` and
 `output`, or `quote` for harm `requirement`. `--questions` prints the answers a reviewer can choose from.
-Optional keys: `fixed`, the run that shows the failure is gone, `changed`, why a fact differs from the
+Optional keys: `before`, a run that shows the same failure without the change under review, which puts the finding
+outside its scope, `fixed`, the run that shows the failure is gone, `changed`, why a fact differs from the
 `--previous` review, and `approved`, the user's own
 words when they choose to fix a deferred finding now. The policy file belongs to the user.
 """
@@ -50,6 +51,9 @@ def questions() -> str:
               "Write a JSON list to the findings file you were given:",
               '[{"id": "F1", "title": "...", "location": "path:line", "harm": "...", "trigger": "...", '
               '"run": {"command": "...", "output": "..."}}]',
+              'Add `"before": {"command": "...", "output": "..."}` when a run on the revision the change started from shows the '
+              "same failure. That finding is outside the scope of this change. The problem the change was asked to solve, and an "
+              "approved requirement, are always inside.", "",
               "After an earlier review, copy each of its findings with the same id, except those already `fixed`. Add "
               '`"fixed": {"command": "...", "output": "..."}` when a run shows that the failure is gone. If a harm, trigger, '
               "or proof differs, add `changed` with the new fact."]
@@ -73,6 +77,8 @@ def check(findings: list[dict], previous: list[dict]) -> None:
             raise ValueError(f"{name}: title and location are required")
         if item["harm"] == "requirement" and not item.get("quote"):
             raise ValueError(f"{name}: harm requirement needs the quote of the requirement")
+        if "before" in item and (item["harm"] == "requirement" or not ran(item["before"])):
+            raise ValueError(f"{name}: before needs the command and the output that show it, and never applies to a requirement")
         if "fixed" in item and not ran(item["fixed"]):
             raise ValueError(f"{name}: fixed needs the command and the output that show it")
         old = before.get(name)
@@ -90,7 +96,7 @@ def ran(proof: object) -> bool:
 
 def severity(item: dict, policy: list[dict]) -> str:
     row = HARMS[item["harm"]][0]
-    if not ran(item.get("run")) and item["harm"] != "requirement":
+    if not ran(item.get("run")) and not ran(item.get("before")) and item["harm"] != "requirement":
         return "Decide" if row in (SECURITY, SEVERE) else "Low"
     level = row[list(TRIGGERS).index(item["trigger"])]
     if item["harm"] == "none":
@@ -101,19 +107,20 @@ def severity(item: dict, policy: list[dict]) -> str:
 
 
 def sections(findings: list[dict], policy: list[dict]) -> dict[str, list[str]]:
-    result: dict[str, list[str]] = {"Fix": [], "Decide": [], "Deferred": [], "Fixed": []}
+    result: dict[str, list[str]] = {"Fix": [], "Decide": [], "Deferred": [], "Outside": [], "Fixed": []}
     result["Fixed"] = [f"{item['id']}: {item['title']}" for item in findings if "fixed" in item]
     rated = [(severity(item, policy), item) for item in findings if "fixed" not in item]
     for level, item in sorted(rated, key=lambda pair: -LEVELS.index(pair[0]) if pair[0] in LEVELS else 0):
-        blocker = level in ("Critical", "High")
+        blocker = level in ("Critical", "High") and "before" not in item
         label = f"{level}, user approved" if item.get("approved") and not blocker else level
-        section = "Fix" if blocker or item.get("approved") else "Decide" if level == "Decide" else "Deferred"
+        section = "Fix" if blocker or item.get("approved") else "Outside" if "before" in item \
+            else "Decide" if level == "Decide" else "Deferred"
         result[section].append(f"[{label}] {item['id']}: {item['title']} ({item['location']})")
     return result
 
 
 def verdict(parts: dict[str, list[str]]) -> str:
-    if any(line.startswith(("[Critical]", "[High]")) for line in parts["Fix"]):
+    if any(line.startswith(("[Critical", "[High")) for line in parts["Fix"]):
         return "CHANGES NEEDED"
     return "DECISION NEEDED" if parts["Decide"] else "PASS"
 

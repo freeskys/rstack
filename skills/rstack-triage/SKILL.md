@@ -16,6 +16,13 @@ Nobody types a severity. The reviewer answers what harm a finding does, what tri
 | Fix | Critical and High, and any finding the user chose | Fix before the task is accepted |
 | Decide | Severe harm that nobody has shown to happen | Run a focused check first. If a decision, capability, or authorization still blocks delivery and requires human input, ask the user |
 | Deferred | Medium and Low | Leave it, however small the fix is |
+| Outside | Any severity, when a run shows the same failure without this change | Leave it, and report it in one line |
+
+## Stay in scope
+
+A problem that was there before the change belongs to other work, even when it is Critical and even when nobody wrote a finding for it: an audit warning, a failing check, or a bug you notice on the way. Check it on the revision the change started from. If it fails there too, name it in one line of the report with its severity and the fact that it is older. Do not fix it, plan it, start a branch for it, or end the report by offering to. It comes into scope when the user asks for it, or when the requested work cannot be finished without it; then say which.
+
+## Later reviews
 
 A rating holds through later reviews. It changes only when a fact does, and the reviewer names that fact in `changed`. The script refuses a later review that drops an earlier finding or its proof; a finding closes only with a `fixed` run. If you disagree with an answer, show the reviewer evidence; do not edit the findings file. The implementer's reasons do not change a finding.
 

@@ -62,7 +62,8 @@ def read_findings(sources: list[str]) -> tuple[str, dict[str, str]]:
         still_open = parts["Fix"] + parts["Decide"]
         if still_open:
             raise ValueError(f"{area} is not finished: " + "; ".join(still_open))
-        bugs += [re.sub(r"^\[(\w+)\] ", rf"[\1] {area} ", " ".join(line.split())) for line in parts["Deferred"]]
+        bugs += [re.sub(r"^\[(\w+)\] ", rf"[\1] {area} ", " ".join(line.split())) for line in parts["Deferred"]
+                 + [f"{line}, there before this change" for line in parts["Outside"]]]
         for item in json.loads(path.read_text()):
             if item.get("approved"):
                 approved[f"{area} {item['id']}"] = f"{item['title']}. The user said: {str(item['approved']).rstrip('.')}."
