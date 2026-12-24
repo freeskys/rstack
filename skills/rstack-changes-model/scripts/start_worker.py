@@ -4,7 +4,7 @@
 Most harnesses take the model from `worker-start`. Those in catalog.SESSION_HARNESSES can open on another
 model, so for them this creates a session on the model, opens it in a terminal, and sends the brief only
 after the screen shows that model. Everything after `--` goes to `worker-start` unchanged.
-A fix brief that carries a deferred finding the user did not approve is refused before anything starts.
+A fix brief whose items differ from the triage of its findings file is refused before anything starts.
 """
 from __future__ import annotations
 
@@ -19,10 +19,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from catalog import SESSION_HARNESSES, resolve_orca_cli  # noqa: E402
 
+TRIAGE = Path(__file__).resolve().parents[2] / "rstack-standardize-agent-behavior/scripts/triage.py"
+
 CREATE_SECONDS = 120
 SCREEN_READS = 10
+REVIEW_BRIEF = re.compile(r"\A# Review\b")
 FIX_BRIEF = re.compile(r"^#+ Fix(?:$| round\b| these\b| findings\b)", re.MULTILINE)
-FIX_ITEM = re.compile(r"\[(?:Critical|High|(?:Medium|Low), user approved)\] ")
 
 
 class StartError(Exception):
@@ -36,19 +38,34 @@ def run(argv: list[str], **options) -> subprocess.CompletedProcess[str]:
         raise StartError(f"{argv[0]}: {error}") from error
 
 
-def check_fix_brief(rest: list[str]) -> None:
+def check_brief(rest: list[str]) -> None:
     path = Path(rest[rest.index("--spec-file") + 1]) if "--spec-file" in rest[:-1] else None
     text = path.read_text() if path and path.is_file() else ""
-    if not FIX_BRIEF.search(text):
+    review = REVIEW_BRIEF.search(text)
+    if not review and not FIX_BRIEF.search(text):
         return
-    section = re.search(r"^## Fix\b.*\n((?:(?!## ).*\n?)*)", text, re.MULTILINE)
-    items = re.findall(r"^(?:\d+\.|[-*]) +(.+)", section.group(1), re.MULTILINE) if section else []
-    if not items:
-        raise StartError("a fix brief lists its findings as items under '## Fix'")
-    refused = [item[:80] for item in items if not FIX_ITEM.match(item)]
-    if refused:
-        raise StartError("start each item with [Critical], [High], or, only when the user chose it, "
-                         f"[Medium, user approved] or [Low, user approved]; defer the rest: {'; '.join(refused)}")
+    files = dict(re.findall(r"^(Findings|Previous): *(.+?) *$", text, re.MULTILINE))
+    if "Findings" not in files:
+        raise StartError("a review or fix brief names its findings file in a line 'Findings: <path>'")
+    later = re.search(r"\A# (?:Review|Fix round) (\d+)", text)
+    if later and int(later.group(1)) > 1 and "Previous" not in files:
+        raise StartError("a later round names the findings file of the review before it in a line 'Previous: <path>'")
+    if review:
+        questions = run([sys.executable, str(TRIAGE), "--questions"]).stdout.strip()
+        if not questions or questions not in text:
+            raise StartError(f"a review brief contains the output of: python3 {TRIAGE} --questions")
+        if "Previous" in files and not Path(files["Previous"]).is_file():
+            raise StartError(f"no findings file at {files['Previous']}")
+        return
+    done = run([sys.executable, str(TRIAGE), files["Findings"], *(["--previous", files["Previous"]] if "Previous" in files else [])])
+    if done.returncode:
+        raise StartError(done.stderr.strip())
+    due, asked = (re.search(r"^## Fix\b.*\n((?:(?!## ).*\n?)*)", source, re.MULTILINE) for source in (done.stdout, text))
+    due, asked = (re.findall(r"^(?:\d+\.|[-*]) +(.+)", part.group(1), re.MULTILINE) if part else [] for part in (due, asked))
+    due, asked = ({re.split(r":| \(", item, maxsplit=1)[0].strip() for item in part} for part in (due, asked))
+    if due != asked:
+        raise StartError(f"'## Fix' differs from the triage of {files['Findings']}: "
+                         f"missing {sorted(due - asked)}, not allowed {sorted(asked - due)}")
 
 
 def create_session(harness: dict, model: str, worktree: Path) -> str:
@@ -97,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     harness = SESSION_HARNESSES.get(args.agent) if args.model else None
     started: dict = {}
     try:
-        check_fix_brief(rest)
+        check_brief(rest)
         if harness:
             worktree = Path(args.worktree.removeprefix("path:"))
             if not worktree.is_dir():

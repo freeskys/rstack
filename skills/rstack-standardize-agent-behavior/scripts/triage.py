@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Work out the severity of review findings from facts, so that two reviewers with the same facts agree.
+
+Input is a JSON list of findings: id, title, location, harm, trigger, and proof: `run` with `command` and
+`output`, or `quote` for harm `requirement`. `--questions` prints the answers a reviewer can choose from.
+Optional keys: `fixed`, the run that shows the failure is gone, `changed`, why a fact differs from the
+`--previous` review, and `approved`, the user's own
+words when they choose to fix a deferred finding now. The policy file belongs to the user.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from fnmatch import fnmatch
+from pathlib import Path
+
+LEVELS = ("Low", "Medium", "High", "Critical")
+SEVERE, MAIN = ("Critical", "High", "Medium"), ("High", "High", "Medium")
+HARMS = {
+    "data-loss": (SEVERE, "data is lost, left behind after a deletion, or stored wrong, and nothing in the product shows it or brings it back"),
+    "access": (SEVERE, "someone can see or do what they are not allowed to, or a secret is exposed"),
+    "money": (SEVERE, "a price, charge, payout, or tax is wrong"),
+    "irreversible": (SEVERE, "a deletion, payment, or message to a person goes to the wrong target, happens twice, or happens without consent"),
+    "outage": (SEVERE, "a service stops, or no user can work"),
+    "blocked": (MAIN, "a user cannot finish a task the product offers, and no retry, other page, or other device gets it done"),
+    "requirement": (MAIN, "an approved requirement is not met or a required check fails; quote it"),
+    "degraded": ((LEVELS[1], LEVELS[1], LEVELS[0]), "wrong, missing, or confusing, but a user can still finish the task or put it right"),
+    "none": ((LEVELS[0],) * 3, "no failure a user meets: polish, naming, or a missing test for code that works"),
+}
+TRIGGERS = {
+    "normal": "ordinary use, or an attacker who only needs to try",
+    "condition": "one thing out of the ordinary: a timeout, a restart, two people at once, unusual input, or a person's mistake such as the wrong "
+                 "target, tab, or setting",
+    "precondition": "another defect or already corrupt data must exist first; a person's mistake is a `condition`",
+}
+POLICY = ".rstack-triage.json"
+
+
+def questions() -> str:
+    lines = ["Do not rate findings. For each one, choose from these lists and give the proof.", "",
+             "`harm`: the first line that is true."]
+    lines += [f"- `{name}`: {text}." for name, (_, text) in HARMS.items()]
+    lines += ["", "`trigger`: what must happen first. Answer as if every unfinished feature were switched on."]
+    lines += [f"- `{name}`: {text}." for name, text in TRIGGERS.items()]
+    lines += ["", "Proof: `run` with the `command` you ran and the `output` that shows the failure. For `requirement`, `quote` "
+              "the requirement instead. Leave the proof out when you only read the code.", "",
+              "Write a JSON list to the findings file you were given:",
+              '[{"id": "F1", "title": "...", "location": "path:line", "harm": "...", "trigger": "...", '
+              '"run": {"command": "...", "output": "..."}}]',
+              "After an earlier review, copy each of its findings with the same id, except those already `fixed`. Add "
+              '`"fixed": {"command": "...", "output": "..."}` when a run shows that the failure is gone. If a harm, trigger, '
+              "or proof differs, add `changed` with the new fact."]
+    return "\n".join(lines)
+
+
+def check(findings: list[dict], previous: list[dict]) -> None:
+    before = {item["id"]: item for item in previous}
+    seen: set[str] = set()
+    for item in findings:
+        name = item.get("id")
+        if not name or name in seen:
+            raise ValueError(f"every finding needs its own id: {name or item}")
+        seen.add(name)
+        if "severity" in item:
+            raise ValueError(f"{name}: remove severity; it follows from harm, trigger, and proof")
+        for key, allowed in (("harm", HARMS), ("trigger", TRIGGERS)):
+            if item.get(key) not in allowed:
+                raise ValueError(f"{name}: {key} must be one of {', '.join(allowed)}")
+        if not item.get("title") or not item.get("location"):
+            raise ValueError(f"{name}: title and location are required")
+        if item["harm"] == "requirement" and not item.get("quote"):
+            raise ValueError(f"{name}: harm requirement needs the quote of the requirement")
+        if "fixed" in item and not ran(item["fixed"]):
+            raise ValueError(f"{name}: fixed needs the command and the output that show it")
+        old = before.get(name)
+        if old and not item.get("changed") and (any(old[key] != item[key] for key in ("harm", "trigger"))
+                                                or ran(old.get("run")) and not ran(item.get("run"))):
+            raise ValueError(f"{name}: harm, trigger, or proof differs from the earlier review; say in `changed` which fact is new")
+    lost = [name for name, old in before.items() if name not in seen and "fixed" not in old]
+    if lost:
+        raise ValueError(f"findings of the earlier review are missing: {', '.join(lost)}; copy them, with `fixed` where a run shows it")
+
+
+def ran(proof: object) -> bool:
+    return isinstance(proof, dict) and bool(proof.get("command") and proof.get("output"))
+
+
+def severity(item: dict, policy: list[dict]) -> str:
+    row = HARMS[item["harm"]][0]
+    if not ran(item.get("run")) and item["harm"] != "requirement":
+        return "Decide" if row is SEVERE else "Low"
+    level = row[list(TRIGGERS).index(item["trigger"])]
+    if item["harm"] == "none":
+        return level
+    floors = [rule["minimum"] for rule in policy if rule.get("harm", item["harm"]) == item["harm"]
+              and fnmatch(item["location"], rule.get("paths", "*"))]
+    return max([level, *floors], key=LEVELS.index)
+
+
+def sections(findings: list[dict], policy: list[dict]) -> dict[str, list[str]]:
+    result: dict[str, list[str]] = {"Fix": [], "Decide": [], "Deferred": [], "Fixed": []}
+    result["Fixed"] = [f"{item['id']}: {item['title']}" for item in findings if "fixed" in item]
+    rated = [(severity(item, policy), item) for item in findings if "fixed" not in item]
+    for level, item in sorted(rated, key=lambda pair: -LEVELS.index(pair[0]) if pair[0] in LEVELS else 0):
+        blocker = level in ("Critical", "High")
+        label = f"{level}, user approved" if item.get("approved") and not blocker else level
+        section = "Fix" if blocker or item.get("approved") else "Decide" if level == "Decide" else "Deferred"
+        result[section].append(f"[{label}] {item['id']}: {item['title']} ({item['location']})")
+    return result
+
+
+def verdict(parts: dict[str, list[str]]) -> str:
+    if any(line.startswith(("[Critical]", "[High]")) for line in parts["Fix"]):
+        return "CHANGES NEEDED"
+    return "DECISION NEEDED" if parts["Decide"] else "PASS"
+
+
+def load(findings: Path, previous: Path | None = None, policy: Path | None = None) -> dict[str, list[str]]:
+    policy = policy or Path(POLICY)
+    rules = json.loads(policy.read_text()) if policy.is_file() else []
+    items = json.loads(findings.read_text())
+    check(items, json.loads(previous.read_text()) if previous else [])
+    return sections(items, rules)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("findings", nargs="?", type=Path)
+    parser.add_argument("--previous", type=Path, help="the findings file of the review before this one")
+    parser.add_argument("--policy", type=Path, help=f"default: {POLICY} in the current directory")
+    parser.add_argument("--questions", action="store_true", help="print the text for a reviewer's brief")
+    args = parser.parse_args()
+    if args.questions:
+        print(questions())
+        return 0
+    if not args.findings:
+        parser.error("name a findings file or use --questions")
+    try:
+        parts = load(args.findings, args.previous, args.policy)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"triage: {error}", file=sys.stderr)
+        return 2
+    print(f"Verdict: {verdict(parts)}")
+    for name, lines in parts.items():
+        if lines:
+            print(f"\n## {name}\n" + "\n".join(f"{number}. {line}" for number, line in enumerate(lines, 1)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

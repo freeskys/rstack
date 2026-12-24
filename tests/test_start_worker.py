@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "skills/rstack-changes-model/scripts/start_worker.py"
+TRIAGE = SCRIPT.parents[2] / "rstack-standardize-agent-behavior/scripts/triage.py"
 
 FAKE = '''#!{python}
 import json, os, sys
@@ -55,23 +56,39 @@ class StartWorkerTest(unittest.TestCase):
         calls = [json.loads(line) for line in self.calls_file.read_text().splitlines()]
         return done.returncode, json.loads(done.stdout.splitlines()[0]), calls
 
-    def test_a_fix_brief_carries_only_blockers_and_approved_items(self):
-        brief = self.root / "brief.md"
+    def test_a_fix_brief_follows_the_triage_of_its_findings(self):
+        run = {"command": "make check", "output": "wrong"}
+        facts = {"title": "t", "location": "a.py:1", "trigger": "normal", "run": run}
+        findings = self.root / "findings 1.json"
+        findings.write_text(json.dumps([{**facts, "id": "H1", "harm": "blocked"}, {**facts, "id": "M1", "harm": "degraded"},
+                                        {**facts, "id": "M2", "harm": "degraded", "approved": "yes"}]))
+        brief, head = self.root / "brief.md", f"# Fix round 1\nFindings: {findings}\n"
+        good = "## Fix\n1. [High] H1: t\n   - detail\n2. [Medium, user approved] M2: t\n## Checks\n- lint\n"
+        asked = subprocess.run([sys.executable, str(TRIAGE), "--questions"], capture_output=True, text=True, check=True).stdout
         cases = {
-            "blockers": ("# Fix round 1\n## Fix\n1. [Critical] a\n   - detail\n2. [High] b\n## Checks\n- lint\n", None),
-            "approved": ("# Fix round 1\n## Fix\n- [High] a\n- [Low, user approved] b\n", None),
-            "medium": ("# Fix round 1\n## Fix\n1. [High] a\n2. [Medium] small one\n", "[Medium] small one"),
-            "unrated": ("## Fix these\n1. M4. name it\n", "M4. name it"),
-            "no list": ("# Fix round 2\nFix exactly these:\n1. [High] a\n", "## Fix"),
-            "empty list": ("# Fix round 2\n## Fix\nthe logo\n", "## Fix"),
-            "review": ("# Review 2: task 4, fix round 1\n1. Is it fixed?\n", None),
+            "right": (head + good, None),
+            "deferred one": (head + good.replace("## Checks", "3. [Medium] M1: small\n## Checks"), "M1"),
+            "relabelled": (head + good.replace("## Checks", "3. [High] M1: small\n## Checks"), "M1"),
+            "unknown": (head + good.replace("## Checks", "- [High] X9: extra\n## Checks"), "X9"),
+            "missing blocker": (head + "## Fix\n1. [Medium, user approved] M2: t\n", "H1"),
+            "no findings file": ("# Fix round 1\n" + good, "Findings:"),
+            "lost findings file": ("# Fix round 1\nFindings: /no/such.json\n" + good, "/no/such.json"),
+            "no list": (head + "Fix exactly these:\n1. [High] H1\n", "H1"),
+            "second round": (head.replace("round 1", "round 2") + f"Previous: {findings}\n" + good, None),
+            "second round alone": (head.replace("round 1", "round 2") + good, "Previous:"),
+            "review": (f"# Review 1: task 4\nFindings: /new.json\n{asked}", None),
+            "review without questions": ("# Review 1: task 4\nFindings: /new.json\n", "--questions"),
+            "review without file": (f"# Review 1: task 4\n{asked}", "Findings:"),
+            "later review": (f"# Review 2: task 4, fix round 1\nFindings: /new.json\nPrevious: {findings}\n{asked}", None),
+            "later review alone": (f"# Review 2: task 4\nFindings: /new.json\n{asked}", "Previous:"),
+            "later review, lost file": (f"# Review 2\nFindings: /new.json\nPrevious: /no/such.json\n{asked}", "/no/such.json"),
             "task": ("# Fix the login page\n1. Sign in works.\n", None),
         }
         for name, (text, refused) in cases.items():
             with self.subTest(name):
                 brief.write_text(text)
                 code, out, calls = self.start("--agent", "claude", "--model", "m", brief=str(brief))
-                self.assertEqual((code, len(calls)), (1, 0) if refused else (0, 1))
+                self.assertEqual((code, len(calls)), (1, 0) if refused else (0, 1), out)
                 if refused:
                     self.assertIn(refused, out["error"])
 

@@ -52,12 +52,11 @@ class OptionalWorkflowTest(unittest.TestCase):
     def test_findings_are_triaged_and_medium_and_low_are_deferred_by_default(self):
         section = BASE.split('## Triage findings', 1)[1].split('\n## ', 1)[0]
         rows = {line.split('|')[1].strip(): line for line in section.splitlines() if line.startswith('| ')}
-        for level in ('Critical', 'High'):
-            self.assertIn('Fix', rows[level])
-        for level in ('Medium', 'Low'):
-            self.assertIn('Defer', rows[level])
-        for term in ('realistic', 'required check', 'cannot lower', 'deferred list', 'Rate a deferred finding again',
-                     'only when the user asks'):
+        self.assertIn('Critical and High', rows['Fix'])
+        self.assertIn('ask the user', rows['Decide'])
+        self.assertIn('Medium and Low', rows['Deferred'])
+        for term in ('Nobody types a severity', 'scripts/triage.py', '--questions', '--previous', 'only after they choose it',
+                     'one deferred list', 'Triage a deferred finding again', 'The user owns it'):
             self.assertIn(term, section)
         self.assertIn('Critical and High findings are review blockers', BASE)
 

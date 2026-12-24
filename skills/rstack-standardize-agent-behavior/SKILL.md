@@ -83,20 +83,25 @@ A task that is not high-risk needs no sheet. One passing review on its final com
 
 ## Triage findings
 
-Rate every finding from a review, a test, or the work itself by its worst realistic harm and how likely that harm is.
+Nobody types a severity. The reviewer answers what harm a finding does, what triggers it, and what proves it. `scripts/triage.py` in this skill works out the severity and the verdict from those answers.
 
-| Severity | When | Action |
+1. Put the output of `python3 "<skill-directory>/scripts/triage.py" --questions` in every reviewer brief, with the path of the findings file to write. For a later review, add the earlier findings file.
+2. Run `python3 "<skill-directory>/scripts/triage.py" <findings.json>`, with `--previous <earlier.json>` for a later review. Its verdict is the review's verdict.
+3. Act on its sections:
+
+| Section | What it holds | Action |
 | --- | --- | --- |
-| Critical | Normal use or an easy attack causes unauthorized access, loss or exposure of data, an effect that cannot be undone, or an outage | Fix now, before other work on the task |
-| High | The same harm under less common but realistic conditions, a main function broken with no workaround, an approved requirement not met, or a failing required check | Fix before the task is accepted |
-| Medium | Limited or recoverable harm, or a workaround exists | Defer |
-| Low | Small or unlikely effect, polish, naming, or a missing test for code shown to be correct | Defer |
+| Fix | Critical and High, and any finding the user chose | Fix before the task is accepted |
+| Decide | Severe harm that nobody has shown to happen | Prove it with a run, or ask the user |
+| Deferred | Medium and Low | Leave it, however small the fix is |
 
-The reviewer gives each finding a severity, the failure it causes, and the conditions that trigger it. Rate by this table when another workflow uses different names. A finding with no concrete failure is Low. When harm that cannot be undone sits between two levels, choose the higher. The implementer cannot lower a severity; the reviewer or the user can, with a reason.
+A rating holds through later reviews. It changes only when a fact does, and the reviewer names that fact in `changed`. The script refuses a later review that drops an earlier finding or its proof; a finding closes only with a `fixed` run. If you disagree with an answer, show the reviewer evidence; do not edit the findings file. The implementer's reasons do not change a finding.
 
-Fix deferred findings only when the user asks. This holds however small the fix is and however new or sensitive the code is. If you think one is worth fixing now, name it, its cost, and its benefit, and ask. They do not hold up acceptance or start another fix or review round. Keep one deferred list where the repository tracks follow-up work, or in the plan, with the severity, location, failure, and trigger of each. Give the user the new entries in the completion report, so that they can choose any to fix.
+When a deferred finding looks worth fixing now, tell the user its cost and benefit and ask. Put their words in `approved` only after they choose it. Keep one deferred list where the repository tracks follow-up work, and give the user its new entries in the completion report.
 
-Rate a deferred finding again when later work touches that code, makes the failure easier to reach, or enables the feature for real users. If it is now Critical or High, it must be fixed.
+Triage a deferred finding again when later work touches that code.
+
+`.rstack-triage.json` in the repository root raises severities for that project, for example `[{"paths": "src/payments/*", "minimum": "High"}, {"harm": "money", "minimum": "Critical"}]`. The user owns it: propose a change, but do not make one unasked.
 
 ## Define and report verification
 
