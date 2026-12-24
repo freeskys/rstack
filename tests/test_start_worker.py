@@ -71,7 +71,10 @@ class StartWorkerTest(unittest.TestCase):
         brief, head = self.root / "brief.md", f"# Fix round 1\nFindings: {findings}\n"
         good = "## Fix\n1. [High] H1: t\n   - detail\n2. [Medium, user approved] M2: t\n## Checks\n- lint\n"
         asked = subprocess.run([sys.executable, str(TRIAGE), "--questions"], capture_output=True, text=True, check=True).stdout
-        third = head.replace("round 1", "round 3") + f"Previous: {findings}\n"
+        second = head.replace("round 1", "round 2") + f"Previous: {findings}\n"
+        chose, why = "User chose: fix it, launch can wait\n", "Last round failed because: it merged two edits\nDifferent now: no merge\n"
+        goal = "## Done when\n- Sign in works.\n"
+        asked = goal + asked
         sha, passed = "a" * 40, self.root / "passed.json"
         passed.write_text(json.dumps([{**facts, "id": "M1", "harm": "degraded"}]))
         proved, weak = self.root / "h1 proof.json", self.root / "weak.json"
@@ -88,13 +91,17 @@ class StartWorkerTest(unittest.TestCase):
             "no findings file": ("# Fix round 1\n" + good, "Findings:"),
             "lost findings file": ("# Fix round 1\nFindings: /no/such.json\n" + good, "/no/such.json"),
             "no list": (head + "Fix exactly these:\n1. [High] H1\n", "H1"),
-            "second round": (head.replace("round 1", "round 2") + f"Previous: {findings}\n" + good, None),
+            "second round": (second + chose + why + good, None),
+            "second round, nobody asked the user": (second + why + good, "User chose:"),
             "second round alone": (head.replace("round 1", "round 2") + good, "Previous:"),
-            "third round": (third + "Last round failed because: it merged two edits\nDifferent now: no merge\n" + good, None),
-            "third round, same again": (third + good, "Last round failed because:"),
-            "third round, half an answer": (third + "Last round failed because: x\nDifferent now:\n" + good, "Different now:"),
+            "second round, same again": (second + chose + good, "Last round failed because:"),
+            "second round, half an answer": (second + chose + "Last round failed because: x\nDifferent now:\n" + good, "Different now:"),
             "review": (f"# Review 1: task 4\nFindings: /new.json\n{asked}", None),
-            "review without questions": ("# Review 1: task 4\nFindings: /new.json\n", "--questions"),
+            "review without questions": ("# Review 1: task 4\nFindings: /new.json\n" + goal, "--questions"),
+            "review without a goal": (f"# Review 1: task 4\nFindings: /new.json\n{asked.replace(goal, '')}", "Done when"),
+            "review with an empty goal": (f"# Review 1: task 4\nFindings: /new.json\n{asked.replace('- Sign in works.', '')}", "Done when"),
+            "third review": (again.replace("Review 2", "Review 3") + chose + proofs + asked, None),
+            "third review, nobody asked the user": (again.replace("Review 2", "Review 3") + proofs + asked, "User chose:"),
             "review without file": (f"# Review 1: task 4\n{asked}", "Findings:"),
             "later review": (again + proofs + asked, None),
             "later review, nothing was due": (again.replace(str(findings), str(passed)) + asked, None),

@@ -31,15 +31,15 @@ class TriageTest(unittest.TestCase):
 
     def test_the_table(self):
         table = {
-            ("security",): ("Critical", "Critical", "Critical"),
-            ("data-loss", "money", "irreversible", "outage"): ("Critical", "High", "Medium"),
-            ("blocked",): ("High", "High", "Medium"),
-            ("degraded",): ("Medium", "Medium", "Low"),
-            ("none",): ("Low", "Low", "Low"),
+            ("security",): ("Critical", "Critical", "Critical", "Critical"),
+            ("data-loss", "money", "irreversible", "outage"): ("Critical", "High", "Medium", "Medium"),
+            ("blocked",): ("High", "High", "Medium", "Medium"),
+            ("degraded",): ("Medium", "Medium", "Low", "Low"),
+            ("none",): ("Low", "Low", "Low", "Low"),
         }
         for harms, row in table.items():
             for harm in harms:
-                for trigger, expected in zip(("normal", "condition", "precondition"), row):
+                for trigger, expected in zip(("normal", "condition", "rare", "precondition"), row):
                     with self.subTest(harm=harm, trigger=trigger):
                         code, out, err = self.triage([finding(harm=harm, trigger=trigger)])
                         self.assertEqual((code, err), (0, ""))
@@ -88,7 +88,7 @@ class TriageTest(unittest.TestCase):
 
     def test_a_typed_severity_or_unknown_answer_is_refused(self):
         for bad, word in ((finding(severity="Low"), "severity"), (finding(harm="bad"), "harm"),
-                          (finding(trigger="rare"), "trigger"), (finding(id=""), "id")):
+                          (finding(trigger="never"), "trigger"), (finding(id=""), "id")):
             code, out, err = self.triage([bad])
             self.assertEqual((code, out), (2, ""))
             self.assertIn(word, err)
@@ -109,6 +109,28 @@ class TriageTest(unittest.TestCase):
         self.assertIn("fixed", self.triage([finding("H", "blocked", fixed="yes")])[2])
         done = self.write("done.json", fixed)
         self.assertEqual(self.triage([finding("M")], "--previous", done)[0], 0)
+
+    def test_what_a_later_review_finds_blocks_only_when_a_fix_caused_it_or_it_is_security(self):
+        old = self.write("old.json", [finding("H", "blocked")])
+        fixed = finding("H", "blocked", fixed=RUN)
+        for harm in ("blocked", "requirement", "money"):
+            with self.subTest(harm):
+                late = finding("N", harm, quote="the rule")
+                out = self.triage([fixed, late], "--previous", old)[1]
+                self.assertTrue(out.startswith("Verdict: DECISION NEEDED"))
+                self.assertIn("## Decide\n1. [High] N" if harm != "money" else "## Decide\n1. [Critical] N", out)
+                out = self.triage([fixed, {**late, "from_fix": RUN}], "--previous", old)[1]
+                self.assertTrue(out.startswith("Verdict: CHANGES NEEDED"))
+        self.assertIn("## Fix\n1. [Critical] N", self.triage([fixed, finding("N", "security")], "--previous", old)[1])
+        self.assertIn("## Deferred\n1. [Medium] N", self.triage([fixed, finding("N")], "--previous", old)[1])
+        self.assertIn("from_fix", self.triage([finding(from_fix="yes")])[2])
+
+    def test_the_user_can_ship_with_a_finding(self):
+        for item, line in ((finding("H", "blocked"), "[High, user accepted] H"), (finding("S", "money", run=None), "[Critical, user accepted] S")):
+            out = self.triage([{**item, "accepted": "ship it, nobody uses that yet"}])[1]
+            self.assertTrue(out.startswith("Verdict: PASS"))
+            self.assertIn(f"## Deferred\n1. {line}", out)
+        self.assertIn("accepted", self.triage([finding(accepted="ship", approved="fix")])[2])
 
     def test_the_policy_raises_but_never_touches_polish(self):
         policy = self.write("p.json", [{"paths": "src/pay/*", "minimum": "High"}, {"harm": "money", "minimum": "Critical"}])
@@ -138,7 +160,7 @@ class TriageTest(unittest.TestCase):
         done = subprocess.run([sys.executable, str(SCRIPT), "--questions"], capture_output=True, text=True)
         self.assertEqual(done.returncode, 0)
         for word in ("security", "data-loss", "money", "irreversible", "outage", "blocked", "requirement", "degraded",
-                     "none", "normal", "condition", "precondition"):
+                     "none", "normal", "condition", "rare", "precondition"):
             self.assertIn(f"`{word}`", done.stdout)
 
 

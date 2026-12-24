@@ -64,6 +64,8 @@ Before the first `worker-start` on each execution host, run `rstack-sandbox/tool
 
 ## Check the split before starting a Run
 
+Create Tasks only for the plan's [`Launch` tasks](../rstack-standardize-agent-behavior/SKILL.md#deliver-the-goal-first).
+
 Before `run-create`, read the plan's task dependencies. When the tasks form a single chain and only the last one delivers something a user or caller can use, each extra task adds an executor run and a review run with nothing to run in parallel. Tell the user and offer to merge them into one task, run inline with one review. Follow their choice.
 
 ## Brief workers and verify handoffs
@@ -90,7 +92,7 @@ For a high-risk task, follow the base skill's [Settle risk cases before coding](
 
 Use a fresh reviewer thread for each initial task review. Dispatch the acceptance criteria and relevant constraints, base and head SHAs, changed paths, and the executor's verification evidence from the base skill. Give the reviewer enough repository access to inspect the diff and trace callers. Keep planning and executor transcripts and full passing logs out of the initial brief. For re-review, include the new diff and each blocking finding with the check that verifies its fix and the result. Preserve the review gates and vendor pairing required by the active workflow.
 
-Put the questions of [rstack-triage](../rstack-triage/SKILL.md) in the reviewer brief, and name the findings file to write. The reviewer reports the exact commit and that file, without a severity or a verdict. Run the triage script on it: that result is the verdict. For re-review, ask only about outstanding blockers and regressions introduced by their fixes. Start the brief with `# Review <number>`, a `Findings: <path>` line for the file to write, and from review 2 a `Previous: <path>` line for the earlier findings file. That review also carries the `Commit:` and proof lines the start command asks for: run `prove_fix.py` for each fix yourself before you start it. Later fix rounds carry the same `Previous:` line. Before a third round, find out why the second one failed. Replace a design that keeps failing instead of patching it again, and say so in the two lines the start command asks for.
+Put the questions of [rstack-triage](../rstack-triage/SKILL.md) in the reviewer brief, and name the findings file to write. The reviewer reports the exact commit and that file, without a severity or a verdict. Run the triage script on it: that result is the verdict. For re-review, ask only about outstanding blockers and regressions introduced by their fixes. Start the brief with `# Review <number>`, a `Findings: <path>` line for the file to write, and from review 2 a `Previous: <path>` line for the earlier findings file. That review also carries the `Commit:` and proof lines the start command asks for: run `prove_fix.py` for each fix yourself before you start it. Later fix rounds carry the same `Previous:` line. Put the task's `## Done when` list in every review brief. After review 2, [the user chooses](../rstack-triage/SKILL.md#later-reviews): a further round carries their words, why the last fix failed, and what is different now, in the lines the start command asks for. Meanwhile continue with independent tasks.
 
 Write the fix brief from the script's output, and send a follow-up fix list in the same form:
 

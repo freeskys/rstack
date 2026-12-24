@@ -67,11 +67,14 @@ def read_findings(sources: list[str]) -> tuple[str, dict[str, str]]:
         still_open = parts["Fix"] + parts["Decide"]
         if still_open:
             raise ValueError(f"{area} is not finished: " + "; ".join(still_open))
+        parts["Deferred"] = [re.sub(r"^\[(\w+), user accepted\](.*)", r"[\1]\2, accepted by the user", " ".join(line.split()))
+                             for line in parts["Deferred"]]
         bugs += [re.sub(r"^\[(\w+)\] ", rf"[\1] {area} ", " ".join(line.split())) for line in parts["Deferred"]
                  + [f"{line}, there before this change" for line in parts["Outside"]]]
         for item in json.loads(path.read_text()):
-            if item.get("approved"):
-                approved[f"{area} {item['id']}"] = f"{item['title']}. The user said: {str(item['approved']).rstrip('.')}."
+            words = item.get("approved") or item.get("accepted")
+            if words:
+                approved[f"{area} {item['id']}"] = f"{item['title']}. The user said: {str(words).rstrip('.')}."
     bugs.sort(key=lambda line: -LEVELS.index(line[1:line.index("]")]))
     return "\n".join(f"- {line}" for line in bugs or ["None known."]), approved
 

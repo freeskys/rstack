@@ -14,7 +14,7 @@ Nobody types a severity. The reviewer answers what harm a finding does, what tri
 | Section | What it holds | Action |
 | --- | --- | --- |
 | Fix | Critical and High, and any finding the user chose | Fix before the task is accepted |
-| Decide | Severe harm that nobody has shown to happen | Run a focused check first. If a decision, capability, or authorization still blocks delivery and requires human input, ask the user |
+| Decide | Severe harm that nobody has shown to happen, and a Critical or High problem that a later review found but no fix caused | For the first kind, run a focused check first. If a decision, capability, or authorization still blocks delivery and requires human input, ask the user |
 | Deferred | Medium and Low | Leave it, however small the fix is |
 | Outside | Any severity, when a run shows the same failure without this change | Leave it, and report it in one line |
 
@@ -24,9 +24,19 @@ A problem that was there before the change belongs to other work, even when it i
 
 ## Later reviews
 
+A task gets one full review, one fix round, and one review of those fixes. The second review checks the fixes and what they changed; it does not search the rest again. If it does not pass, stop and ask the user once, with every open finding, what it costs in practice, and your recommendation:
+
+| Choice | What you do |
+| --- | --- |
+| Ship | Put the user's words in the finding's `accepted`. It becomes a known bug in the [feature record](../rstack-record/SKILL.md) |
+| Fix again | Put them in `approved`. Change the design that failed instead of patching it again, then review only that |
+| Postpone | Take the unfinished part out of this delivery and record it as a decision |
+
+A security problem still blocks whenever it is found, unless the user accepts it. Aim for work that does what `Done when` says, not for a review with no findings.
+
 A rating holds through later reviews. It changes only when a fact does, and the reviewer names that fact in `changed`. The script refuses a later review that drops an earlier finding or its proof; a finding closes only with a `fixed` run. If you disagree with an answer, show the reviewer evidence; do not edit the findings file. The implementer's reasons do not change a finding.
 
-The last findings file is the one deferred list; do not copy it by hand. Continue delivery and report new entries together in the completion report. Put the user's words in `approved` only after they choose it. When the whole goal is done, [rstack-finish](../rstack-finish/SKILL.md) turns the deferred and outside findings into the feature's known bugs.
+The last findings file is the one deferred list; do not copy it by hand. Continue delivery and report new entries together in the completion report. Put the user's words in `approved` or `accepted` only after they choose it. When the whole goal is done, [rstack-finish](../rstack-finish/SKILL.md) turns the deferred and outside findings into the feature's known bugs.
 
 Triage a deferred finding again when later work touches that code.
 

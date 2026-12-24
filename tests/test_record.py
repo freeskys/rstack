@@ -56,6 +56,13 @@ class FeatureRecordTest(unittest.TestCase):
         self.assertEqual(self.call("--findings", web)[0], 0)
         self.assertRegex(self.record.read_text(), r"- \[Critical\] web F1: .*, there before this change\n")
 
+    def test_what_the_user_shipped_with_is_a_known_bug_and_a_decision(self):
+        web = self.findings("web", finding("F1", "blocked", accepted="ship it"))
+        self.assertEqual(self.call("--findings", web)[0], 0)
+        text = self.record.read_text()
+        self.assertRegex(text, r"\n- \[High\] web F1: .*, accepted by the user\n")
+        self.assertIn("web F1: title of F1. The user said: ship it.", text.split("## Decisions")[1].split("## ")[0])
+
     def test_entries_are_added_while_the_work_goes_on(self):
         self.assertEqual(self.call("--add", "Decisions", "user: no guests. Why: cost.")[0], 0)
         self.assertEqual(self.call("--add", "Known bugs", "[High] old zip flaw (export.py), there before this change",

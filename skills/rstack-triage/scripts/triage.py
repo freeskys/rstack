@@ -5,8 +5,11 @@ Input is a JSON list of findings: id, title, location, harm, trigger, and proof:
 `output`, or `quote` for harm `requirement`. `--questions` prints the answers a reviewer can choose from.
 Optional keys: `before`, a run that shows the same failure without the change under review, which puts the finding
 outside its scope, `fixed`, the run that shows the failure is gone, `changed`, why a fact differs from the
-`--previous` review, and `approved`, the user's own
-words when they choose to fix a deferred finding now. The policy file belongs to the user.
+`--previous` review, `from_fix`, a run that shows it worked before the last fix, and the user's own words in
+`approved`, when they choose to fix a finding now, or `accepted`, when they ship with it. The policy file belongs to the user.
+
+With `--previous`, a new finding blocks only when the last fix caused it or it is a security problem. The user decides
+on any other new Critical or High one, so that a review of fixes cannot start the search again.
 """
 from __future__ import annotations
 
@@ -17,8 +20,8 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 LEVELS = ("Low", "Medium", "High", "Critical")
-SECURITY = ("Critical",) * 3
-SEVERE, MAIN = ("Critical", "High", "Medium"), ("High", "High", "Medium")
+SECURITY = ("Critical",) * 4
+SEVERE, MAIN = ("Critical", "High", "Medium", "Medium"), ("High", "High", "Medium", "Medium")
 HARMS = {
     "security": (SECURITY, "someone can see or do what they are not allowed to, a secret or private data is exposed, a protection is "
                            "missing or can be bypassed, or a dependency or image has a known vulnerability (CVE)"),
@@ -27,14 +30,15 @@ HARMS = {
     "irreversible": (SEVERE, "a deletion, payment, or message to a person goes to the wrong target, happens twice, or happens without consent"),
     "outage": (SEVERE, "a service stops, or no user can work"),
     "blocked": (MAIN, "a user cannot finish a task the product offers, and no retry, other page, or other device gets it done"),
-    "requirement": (MAIN, "an approved requirement is not met or a required check fails; quote it"),
-    "degraded": ((LEVELS[1], LEVELS[1], LEVELS[0]), "wrong, missing, or confusing, but a user can still finish the task or put it right"),
-    "none": ((LEVELS[0],) * 3, "no failure a user meets: polish, naming, or a missing test for code that works"),
+    "requirement": (MAIN, "a line of `Done when` or an approved requirement is not met, or a required check fails; quote it"),
+    "degraded": ((LEVELS[1], LEVELS[1], LEVELS[0], LEVELS[0]), "wrong, missing, or confusing, but a user can still finish the task or put it right"),
+    "none": ((LEVELS[0],) * 4, "no failure a user meets: polish, naming, or a missing test for code that works"),
 }
 TRIGGERS = {
     "normal": "ordinary use, or an attacker who only needs to try",
     "condition": "one thing out of the ordinary: a timeout, a restart, two people at once, unusual input, or a person's mistake such as the wrong "
                  "target, tab, or setting",
+    "rare": "a coincidence that nobody can bring about on purpose: a moment shorter than a second, or two unrelated failures at the same time",
     "precondition": "another defect or already corrupt data must exist first; a person's mistake is a `condition`",
 }
 POLICY = ".rstack-triage.json"
@@ -54,7 +58,10 @@ def questions() -> str:
               'Add `"before": {"command": "...", "output": "..."}` when a run on the revision the change started from shows the '
               "same failure. That finding is outside the scope of this change. The problem the change was asked to solve, and an "
               "approved requirement, are always inside.", "",
-              "After an earlier review, copy each of its findings with the same id, except those already `fixed`. Add "
+              "After an earlier review, check the findings that were due and what their fixes changed. Do not search the rest of the "
+              'work again. Add `"from_fix": {"command": "...", "output": "..."}` to a new finding when a run on the commit before the '
+              "fix shows that it worked there.", "",
+              "Copy each finding of the earlier review with the same id, except those already `fixed`. Add "
               '`"fixed": {"command": "...", "output": "..."}` when a run shows that the failure is gone. If a harm, trigger, '
               "or proof differs, add `changed` with the new fact."]
     return "\n".join(lines)
@@ -79,6 +86,10 @@ def check(findings: list[dict], previous: list[dict]) -> None:
             raise ValueError(f"{name}: harm requirement needs the quote of the requirement")
         if "before" in item and (item["harm"] == "requirement" or not ran(item["before"])):
             raise ValueError(f"{name}: before needs the command and the output that show it, and never applies to a requirement")
+        if "from_fix" in item and not ran(item["from_fix"]):
+            raise ValueError(f"{name}: from_fix needs the command and the output that show it worked before the fix")
+        if item.get("accepted") and item.get("approved"):
+            raise ValueError(f"{name}: the user either fixes it now (approved) or ships with it (accepted)")
         if "fixed" in item and not ran(item["fixed"]):
             raise ValueError(f"{name}: fixed needs the command and the output that show it")
         old = before.get(name)
@@ -96,7 +107,7 @@ def ran(proof: object) -> bool:
 
 def severity(item: dict, policy: list[dict]) -> str:
     row = HARMS[item["harm"]][0]
-    if not ran(item.get("run")) and not ran(item.get("before")) and item["harm"] != "requirement":
+    if not ran(item.get("run")) and not ran(item.get("before")) and not item.get("accepted") and item["harm"] != "requirement":
         return "Decide" if row in (SECURITY, SEVERE) else "Low"
     level = row[list(TRIGGERS).index(item["trigger"])]
     if item["harm"] == "none":
@@ -106,15 +117,18 @@ def severity(item: dict, policy: list[dict]) -> str:
     return max([level, *floors], key=LEVELS.index)
 
 
-def sections(findings: list[dict], policy: list[dict]) -> dict[str, list[str]]:
+def sections(findings: list[dict], policy: list[dict], known: set[str] | None = None) -> dict[str, list[str]]:
+    """`known` holds the ids of the earlier review; without one, every finding is from the first review."""
     result: dict[str, list[str]] = {"Fix": [], "Decide": [], "Deferred": [], "Outside": [], "Fixed": []}
     result["Fixed"] = [f"{item['id']}: {item['title']}" for item in findings if "fixed" in item]
     rated = [(severity(item, policy), item) for item in findings if "fixed" not in item]
     for level, item in sorted(rated, key=lambda pair: -LEVELS.index(pair[0]) if pair[0] in LEVELS else 0):
         blocker = level in ("Critical", "High") and "before" not in item
-        label = f"{level}, user approved" if item.get("approved") and not blocker else level
-        section = "Fix" if blocker or item.get("approved") else "Outside" if "before" in item \
-            else "Decide" if level == "Decide" else "Deferred"
+        late = known is not None and item["id"] not in known and "from_fix" not in item and item["harm"] != "security"
+        label = f"{level}, user accepted" if item.get("accepted") else \
+            f"{level}, user approved" if item.get("approved") and (late or not blocker) else level
+        section = "Outside" if "before" in item and not item.get("approved") else "Deferred" if item.get("accepted") \
+            else "Fix" if item.get("approved") or blocker and not late else "Decide" if blocker or level == "Decide" else "Deferred"
         result[section].append(f"[{label}] {item['id']}: {item['title']} ({item['location']})")
     return result
 
@@ -129,8 +143,9 @@ def load(findings: Path, previous: Path | None = None, policy: Path | None = Non
     policy = policy or Path(POLICY)
     rules = json.loads(policy.read_text()) if policy.is_file() else []
     items = json.loads(findings.read_text())
-    check(items, json.loads(previous.read_text()) if previous else [])
-    return sections(items, rules)
+    earlier = json.loads(previous.read_text()) if previous else []
+    check(items, earlier)
+    return sections(items, rules, {item["id"] for item in earlier} if previous else None)
 
 
 def main() -> int:

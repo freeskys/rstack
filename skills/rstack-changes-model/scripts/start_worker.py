@@ -88,7 +88,13 @@ def check_brief(rest: list[str]) -> None:
     later = re.search(r"\A# (?:Review|Fix round) (\d+)", text)
     if later and int(later.group(1)) > 1 and "Previous" not in files:
         raise StartError("a later round names the findings file of the review before it in a line 'Previous: <path>'")
+    number = int(later.group(1)) if later else 1
+    if number > (2 if review else 1) and not re.search(r"^User chose: *\S", text, re.MULTILINE):
+        raise StartError("the one fix round and its review are used up: ask the user to ship, fix, or postpone, "
+                         "and add their words in a line 'User chose: <words>'")
     if review:
+        if not re.search(r"^## Done when\b.*\n\s*(?:\d+\.|[-*]) +\S", text, re.MULTILINE):
+            raise StartError("a review brief lists what the task must do under '## Done when'")
         questions = run([sys.executable, str(TRIAGE), "--questions"]).stdout.strip()
         if not questions or questions not in text:
             raise StartError(f"a review brief contains the output of: python3 {TRIAGE} --questions")
@@ -97,10 +103,10 @@ def check_brief(rest: list[str]) -> None:
         if "Previous" in files:
             check_proofs(text, files["Previous"])
         return
-    if later and int(later.group(1)) > 2:
+    if number > 1:
         for line in ("Last round failed because:", "Different now:"):
             if not re.search(rf"^{line} *\S", text, re.MULTILINE):
-                raise StartError(f"two fix rounds did not settle this: from round 3 a line '{line} <reason>' is needed, or ask the user")
+                raise StartError(f"the last fix did not settle this: from round 2 a line '{line} <reason>' is needed")
     done = run([sys.executable, str(TRIAGE), files["Findings"], *(["--previous", files["Previous"]] if "Previous" in files else [])])
     if done.returncode:
         raise StartError(done.stderr.strip())
