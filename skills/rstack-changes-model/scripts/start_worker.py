@@ -99,6 +99,17 @@ def open_session(orca: str, harness: dict, session: str, model: str, worktree: P
     raise StartError(f"the screen shows {name!r}, not {model}" if name else "the harness screen did not appear")
 
 
+def submitted(orca: str, harness: dict, terminal: str, pause: float) -> bool:
+    for _ in range(SCREEN_READS):
+        time.sleep(pause)
+        screen = run([orca, "terminal", "read", "--terminal", terminal]).stdout
+        if harness["working"] in screen:
+            return True
+        if harness["unsent"] in screen:
+            run([orca, "terminal", "send", "--terminal", terminal, "--enter"])
+    return False
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     split = argv.index("--") if "--" in argv else len(argv)
@@ -132,10 +143,16 @@ def main(argv: list[str] | None = None) -> int:
     except StartError as error:
         print(json.dumps({**started, "started": False, "error": str(error)}))
         return 1
+    code = done.returncode
+    if harness and not code:
+        started["submitted"] = submitted(orca, harness, started["terminal"], args.pause)
+        if not started["submitted"]:
+            started["error"] = "the worker does not show that it is working: look at its terminal, do not start another worker"
+            code = 1
     print(json.dumps({**started, "started": done.returncode == 0}))
     sys.stdout.write(done.stdout)
     sys.stderr.write(done.stderr)
-    return done.returncode
+    return code
 
 
 if __name__ == "__main__":

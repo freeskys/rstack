@@ -34,7 +34,8 @@ LAUNCH_CAPABILITY = "orchestration.worker-launch-preferences.v1"
 # Harnesses whose model is fixed by creating a session on it first. start_worker.py runs these steps;
 # add a harness here only after a live start proved each value.
 #   create: makes a session on {model} without a screen; session: finds its ID in that output;
-#   attach: opens it in a terminal; status: the model name shown on that screen.
+#   attach: opens it in a terminal; status: the model name shown on that screen;
+#   working: text shown while it runs a turn; unsent: text shown while a pasted brief waits in its input box.
 SESSION_HARNESSES = {
     "opencode": {
         "create": ("opencode", "run", "-m", "{model}", "--format", "json",
@@ -42,6 +43,8 @@ SESSION_HARNESSES = {
         "session": r'"sessionID":\s*"(ses_[A-Za-z0-9]+)"',
         "attach": "opencode --standalone -s {session}",
         "status": r"Build\s+·\s+([^\n]+)",
+        "working": "esc interrupt",
+        "unsent": "[Pasted ",
     },
 }
 

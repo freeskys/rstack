@@ -24,7 +24,13 @@ if name == "opencode":
 elif args[:2] == ["terminal", "create"]:
     print(json.dumps({{"result": {{"terminal": {{"handle": "term_ab-1"}}}}}}))
 elif args[:2] == ["terminal", "read"]:
-    print(os.environ["SCREEN"])
+    calls = open(os.environ["CALLS"]).read()
+    if "worker-start" not in calls:
+        print(os.environ["SCREEN"])
+    elif calls.count('"--enter"') >= int(os.environ.get("ENTERS", "0")):
+        print("esc interrupt")
+    else:
+        print(os.environ.get("IDLE", "[Pasted ~83 lines]"))
 elif args[:2] == ["orchestration", "worker-start"]:
     print("dispatchId=ctx_1")
     sys.exit(int(os.environ.get("START_EXIT", "0")))
@@ -94,14 +100,26 @@ class StartWorkerTest(unittest.TestCase):
 
     def test_session_harness_gets_the_brief_after_the_screen_shows_the_model(self):
         code, out, calls = self.start("--agent", "opencode", "--model", "vendor/fast-model-v4.1-flash")
-        self.assertEqual((code, out), (0, {"session": "ses_Abc1", "terminal": "term_ab-1", "started": True}))
+        self.assertEqual((code, out), (0, {"session": "ses_Abc1", "terminal": "term_ab-1", "started": True, "submitted": True}))
         self.assertEqual([c[0] if c[0] == "opencode" else c[3] for c in calls],
-                         ["opencode", "create", "read", "worker-start"])
+                         ["opencode", "create", "read", "worker-start", "read"])
         self.assertEqual(calls[0][1], str(self.tree))
         self.assertEqual(calls[0][2:5], ["run", "-m", "vendor/fast-model-v4.1-flash"])
         self.assertIn("opencode --standalone -s ses_Abc1", calls[1])
-        self.assertEqual(calls[-1][4:], ["--worktree", f"path:{self.tree}", "--terminal", "term_ab-1",
+        self.assertEqual(calls[-2][4:], ["--worktree", f"path:{self.tree}", "--terminal", "term_ab-1",
                                          "--run", "r1", "--spec-file", "a b.md"])
+
+    def test_a_brief_left_in_the_input_box_is_submitted(self):
+        model = ("--agent", "opencode", "--model", "vendor/fast-model-v4.1-flash")
+        code, out, calls = self.start(*model, ENTERS="1")
+        self.assertEqual((code, out["submitted"]), (0, True))
+        self.assertEqual([c[2:] for c in calls if "--enter" in c], [["terminal", "send", "--terminal", "term_ab-1", "--enter"]])
+        for screen, enters in (("[Pasted ~83 lines]", 10), ("Allow this command?", 0)):
+            with self.subTest(screen=screen):
+                code, out, calls = self.start(*model, ENTERS="99", IDLE=screen)
+                self.assertEqual((code, out["started"], out["submitted"]), (1, True, False))
+                self.assertIn("do not start another worker", out["error"])
+                self.assertEqual(sum("--enter" in c for c in calls), enters)
 
     def test_wrong_or_missing_screen_sends_nothing_and_closes_the_terminal(self):
         for screen, reason in ((SCREEN.replace("V4.1", "V4.12"), "the screen shows"), ("Connect an integration", "did not appear")):
