@@ -124,12 +124,13 @@ python3 "<directory-of-this-skill>/scripts/start_worker.py" --review <task-brief
 
 | Line | Holds |
 | --- | --- |
+| `Base: <commit>` | Filled in: the `Start:` of the task, where the reviewed range begins |
 | `Evidence: <file>` | One line `C1: <command>` for each check; the command fails when the check does not hold |
 | `Receipt: <file>` | The `merge_gates.py` receipt of that file on the reviewed commit |
 | `No evidence C2: <reason>` | For a check that no command can show |
 | `Worktree: <path>` | The checkout to review, when it is not the current directory |
 
-A review brief whose `## Done when` or `## Checks` differ from the `.sent` file is refused, and so is any other text that says what to look at. Something you thought of later goes under `## Added after the work started` as `- A1: ...`, where it counts as a gap in the plan; when the executor can still take it, send it there first. `## Working rules` holds how to work, such as limits of the machine, never what to look for. A review on the lighter model of a harness is refused without `Model chosen by user:`.
+A review brief whose `## Done when` or `## Checks` differ from the `.sent` file is refused, and so is any other text that says what to look at. Something you thought of later goes under `## Added after the work started` as `- A1: ...`, where it counts as a gap in the plan; when the executor can still take it, send it there first. `## How to review` is fixed text that ties the brief to `superpowers:requesting-code-review`; do not paste that skill's template into the brief as well. `## Working rules` holds how to work, such as limits of the machine, never what to look for. A review on the lighter model of a harness is refused without `Model chosen by user:`.
 
 Number the findings files of one task `<task>-1.json`, `<task>-2.json`, and so on, and keep them: the command counts the rounds from them, not from the title.
 

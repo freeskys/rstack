@@ -8,6 +8,8 @@ import unittest
 from pathlib import Path
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
+sys.path.insert(0, str(SKILLS / "rstack-changes-model/scripts"))
+from start_worker import HOW  # noqa: E402
 ORCA = "rstack-standardize-agent-behavior-with-orca/scripts/"
 GOAL = "## Done when\n- The function f returns two.\n## Checks\n- C1: call f twice\n"
 RUN = {"command": "python3 tests/t.py", "output": "3"}
@@ -63,7 +65,7 @@ class WorkflowTest(unittest.TestCase):
         evidence, shown = self.note("checks.txt", f"C1: {sys.executable} -B -c 'import sys; sys.path.insert(0, \"src\"); from a import f; f(); f()'\n"), self.notes / "c.json"
         self.script("rstack-proof/scripts/merge_gates.py", evidence, "--receipt", shown)
         self.start(self.note("r1.md", f"# Review 1\nFindings: {first}\nTask: {task}\nCommit: {built}\nEvidence: {evidence}\nReceipt: {shown}\n"
-                                      f"Real run: {self.note('run.txt', 'f() -> 3')}\n{GOAL}{questions}"))
+                                      f"Real run: {self.note('run.txt', 'f() -> 3')}\n{GOAL}{HOW}\n{questions}"))
         wrong = {"id": "F1", "title": "wrong value", "location": "src/a.py:1", "harm": "requirement", "trigger": "normal",
                  "quote": "function f returns two", "source": task, "run": RUN}
         self.note("f-1.json", [wrong])
@@ -81,7 +83,7 @@ class WorkflowTest(unittest.TestCase):
         self.script("rstack-proof/scripts/prove_fix.py", "--base", built, "--tests", "tests/*", "--receipt", proof, "--",
                     sys.executable, "-B", "tests/t.py")
         self.start(self.note("r2.md", f"# Review 2\nFindings: {second}\nPrevious: {first}\nTask: {task}\nCommit: {fixed}\nProof F1: {proof}\n"
-                                      f"{GOAL}{questions}"))
+                                      f"{GOAL}{HOW}\n{questions}"))
         late = {"id": "N1", "title": "late", "location": "src/a.py:1", "harm": "blocked", "trigger": "normal", "run": RUN}
         self.note("f-2.json", [{**wrong, "fixed": {**RUN, "receipt": str(proof)}}, late])
         self.script("rstack-proof/scripts/merge_gates.py", gates, "--receipt", receipt)

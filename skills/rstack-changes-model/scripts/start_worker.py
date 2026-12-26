@@ -34,9 +34,17 @@ SCREEN_READS = 10
 MOST_GOALS, MOST_CHECKS = 7, 10
 SHEET_PARTS = ("Never", "Access", "Stores", "Events", "Open decisions")
 REVIEW_BRIEF = re.compile(r"\A# Review\b")
-REVIEW_LINE = re.compile(r"(?:Findings|Previous|Task|Commit|Worktree|Evidence|Receipt|Real run|No real run|User chose|Model chosen by user"
+REVIEW_LINE = re.compile(r"(?:Findings|Previous|Task|Base|Commit|Worktree|Evidence|Receipt|Real run|No real run|User chose|Model chosen by user"
                          r"|Proof \S+|No proof \S+|No evidence C\d+):")
 LATE = "Added after the work started"
+# What holds of the reviewer template of Superpowers, and what the triage replaces.
+HOW = """## How to review
+Use superpowers:requesting-code-review for what to check, with its template code-reviewer.md. The questions below replace the
+template's severity labels, output format, and verdict: a script works those out from your answers. The rest of it holds:
+- Change nothing in this checkout, and start no other agent.
+- Judge the range from Base to Commit. In a later review, judge only the fixes and what they changed.
+- The spec's silence is not permission: what a reasonable person would expect is a requirement, whether or not a check names it.
+- End your report with `Declined to judge`: each behavior you set aside as outside the task, with the reason, or `none`."""
 # shortcut: nothing reads what stands under Working rules; compare it with a fixed text when private checks turn up there
 FREE = "Working rules"
 FIX_BRIEF = re.compile(r"^#+ Fix(?:$| round\b| these\b| findings\b)", re.MULTILINE)
@@ -208,8 +216,10 @@ def check_same_exam(text: str, files: dict[str, str], questions: str) -> list[st
     if "Task" not in files:
         raise StartError("a review brief names the task brief in a line 'Task: <path>'")
     sent = told(files["Task"])
+    if HOW not in text:
+        raise StartError("a review brief contains the unchanged '## How to review' part: write the brief with start_worker.py --review")
     section, seen = None, set()
-    for line in text.replace(questions, "## Questions").splitlines()[1:]:
+    for line in text.replace(questions, "## Questions").replace(HOW, "").splitlines()[1:]:
         if line.startswith("## "):
             section = line[3:].strip()
             known = section in {"Done when", "Checks", "Questions", LATE, FREE} - seen
@@ -253,7 +263,8 @@ def review_brief(task: str, findings: str, commit: str) -> str:
     if not name:
         raise StartError(f"the findings file ends in the number of its review, such as <task>-1.json, not {path.name}")
     number, checks = int(name.group(2)), listed(sent, "Checks")
-    lines = [f"# Review {number}", f"Findings: {path}", f"Task: {Path(task).resolve()}", f"Commit: {commit}"]
+    lines = [f"# Review {number}", f"Findings: {path}", f"Task: {Path(task).resolve()}",
+             *(f"Base: {start}" for start in re.findall(r"^Start:[ \t]*([0-9a-f]{40})[ \t]*$", sent, re.MULTILINE)[:1]), f"Commit: {commit}"]
     if number == 1:
         lines += ["Real run:", *(["Evidence:", "Receipt:"] if checks else [])]
     else:
@@ -261,7 +272,7 @@ def review_brief(task: str, findings: str, commit: str) -> str:
         lines += [f"Previous: {previous}", *(f"Proof {item}:" for item in due_fixes(str(previous)))]
     for title, items in (("Done when", listed(sent, "Done when")), ("Checks", checks)):
         lines += ["", f"## {title}", *(f"- {item}" for item in items)] if items else []
-    return "\n".join([*lines, "", run([sys.executable, str(TRIAGE), "--questions"]).stdout.strip()])
+    return "\n".join([*lines, "", HOW, "", run([sys.executable, str(TRIAGE), "--questions"]).stdout.strip()])
 
 
 def check_brief(rest: list[str], model: str | None = None, starts: bool = False) -> None:

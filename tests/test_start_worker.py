@@ -9,6 +9,8 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "skills/rstack-changes-model/scripts/start_worker.py"
 TRIAGE = SCRIPT.parents[2] / "rstack-triage/scripts/triage.py"
+sys.path.insert(0, str(SCRIPT.parent))
+from start_worker import HOW  # noqa: E402
 
 FAKE = '''#!{python}
 import json, os, sys
@@ -85,7 +87,7 @@ class StartWorkerTest(unittest.TestCase):
         (self.root / "empty.txt").write_text("")
         told = self.root / "told.md"
         (self.root / "told.md.sent").write_text(goal)
-        unrun, ran = f"Task: {told}\n{goal}{asked}", f"Real run: {output}\n"
+        unrun, ran = f"Task: {told}\n{goal}{HOW}\n{asked}", f"Real run: {output}\n"
         asked = ran + unrun
         sha, passed = "a" * 40, self.root / "passed 1.json"
         passed.write_text(json.dumps([{**facts, "id": "M1", "harm": "degraded"}]))
@@ -197,7 +199,7 @@ class StartWorkerTest(unittest.TestCase):
         task.write_text(text)
         lines = (f"# Review 1: login\nFindings: {self.root / 'r-1.json'}\nTask: {task}\nCommit: {sha}\nWorktree: {self.tree}\n"
                  f"Real run: {run}\nEvidence: {gates}\nReceipt: {receipt}\n")
-        good = lines + agreed + questions
+        good = lines + agreed + HOW + "\n" + questions
 
         def review(content, *model):
             brief.write_text(content)
@@ -222,6 +224,8 @@ class StartWorkerTest(unittest.TestCase):
                 ("a check the executor never got", good.replace("- C2:", "- C3: tablets\n- C2:"), "## Checks"),
                 ("a check left out", good.replace("- C2: sign in after a restart\n", ""), "## Checks"),
                 ("another goal", good.replace("Sign in works.", "Sign in is fast."), "## Done when"),
+                ("no superpowers rules", good.replace(HOW, ""), "--review"),
+                ("changed superpowers rules", good.replace("start no other agent", "start two more agents"), "--review"),
                 ("no task", good.replace(f"Task: {task}\n", ""), "Task:"),
                 ("no evidence", good.replace(f"Evidence: {gates}\n", ""), "C1"),
                 ("evidence without a commit", good.replace(f"Commit: {sha}\n", ""), "Commit:"),
@@ -232,7 +236,7 @@ class StartWorkerTest(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertIn(word, error)
         excused = good.replace(f"Evidence: {gates}\nReceipt: {receipt}\n", "No evidence C1: needs a device\nNo evidence C2: needs a device\n")
-        for name, content in (("late check", good + late), ("working rules", good + "## Working rules\nTwo suites at a time.\n"),
+        for name, content in (("late check", good + late), ("a base", good.replace("Commit:", f"Base: {sha}\nCommit:")), ("working rules", good + "## Working rules\nTwo suites at a time.\n"),
                               ("no command can show it", excused), ("other list marks", good.replace("1. Sign", "- Sign"))):
             with self.subTest(name):
                 self.assertEqual(review(content), (0, ""))
@@ -246,12 +250,15 @@ class StartWorkerTest(unittest.TestCase):
 
     def test_the_review_brief_is_written_from_what_was_sent(self):
         task = self.root / "task.md"
-        (self.root / "task.md.sent").write_text("## Done when\n1. Sign in works.\n## Checks\n- C1: sign in twice\n")
+        (self.root / "task.md.sent").write_text(f"Start: {'b' * 40}\n## Done when\n1. Sign in works.\n## Checks\n- C1: sign in twice\n")
         sha, run = "a" * 40, {"command": "x", "output": "y"}
         write = lambda number: subprocess.run([sys.executable, str(SCRIPT), "--review", str(task), str(self.root / f"r-{number}.json"), sha],  # noqa: E731
                                               capture_output=True, text=True)
         brief = self.root / "review.md"
         brief.write_text(write(1).stdout)
+        self.assertIn(f"Base: {'b' * 40}\nCommit: {sha}\n", brief.read_text())
+        for rule in ("requesting-code-review", "Declined to judge", "silence is not permission"):
+            self.assertIn(rule, brief.read_text())
         self.assertIn("Real run:", self.start("--agent", "claude", brief=str(brief))[1]["error"])
         output = self.root / "run.txt"
         output.write_text("exit 0\n")

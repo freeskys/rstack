@@ -108,6 +108,16 @@ A reviewer who looks for something the executor was never told sends back work t
 4. The executor shows each check with a command that fails when it does not hold, and hands over the `merge_gates.py` receipt of its final commit.
 5. The reviewer runs those commands first, then looks for what the list lacks. It stays free to report anything.
 
+This works with the Superpowers skills, each in its own part:
+
+| Skill | What it decides | What the rules here decide |
+| --- | --- | --- |
+| `writing-plans` | `## Review Focus`: the five cases the plan is most likely to miss | Each line also becomes a check of the task that owns the code. The brief has no second list |
+| `requesting-code-review` | When to ask for a review, and what the reviewer looks at | Severity and verdict come from [triage](../rstack-triage/SKILL.md), not from the template's Critical, Important, and Minor |
+| `receiving-code-review` | The implementer checks each finding against the code, and objects with evidence | The reviewer answers the evidence; the implementer does not close a finding |
+
+The reviewer's report ends with `Declined to judge`. Read each line before you accept the task: one that belongs to it goes back to the reviewer as a finding to write, and the rest needs no work.
+
 A finding outside the list is a gap in the plan. It blocks by its severity like any other, but the plan is what failed: add it as a check to the open tasks it can also hit.
 
 ## Triage findings
