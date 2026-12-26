@@ -7,6 +7,8 @@ description: Use when a claim needs evidence a script can check, such as a fix w
 
 Run the scripts of this skill with `python3` from the repository.
 
+Use the smallest check that answers the question, and stop when it is answered. To measure speed, try the action about ten times before and after. Measure more only when the result is close to what people would notice.
+
 ## A fix and its tests
 
 ```bash

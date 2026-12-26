@@ -9,6 +9,8 @@ Nobody types a severity. The reviewer answers what harm a finding does, what tri
 
 What blocks is a problem that exposes or loses something, charges or sends it wrongly, or that stops a user in ordinary use. A failure that needs an extreme size is deferred only by measurement: the reviewer gives the size it needs and the largest one in at least ten real examples, and the script defers it when the first is ten times the second. Without real examples it blocks. Nobody declares a failure unlikely. For such a failure, prefer one place that stops and tells the user over a check for each strange input.
 
+Judge a slowdown, a size, or a cost by whether people would notice it, not by its percentage: 10 ms that became 20 ms is +100% and nobody sees it. If people would not notice, tell the user in one line, with the numbers, and go on; do not stop, ask, or optimize. If they would notice, handle it like any other finding.
+
 1. Put the output of `python3 "<skill-directory>/scripts/triage.py" --questions` in every reviewer brief, with the path of the findings file to write. For a later review, add the earlier findings file.
 2. Run `python3 "<skill-directory>/scripts/triage.py" <findings.json>`, with `--previous <earlier.json>` for a later review. Its verdict is the review's verdict.
 3. Act on its sections:

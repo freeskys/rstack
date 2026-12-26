@@ -38,7 +38,7 @@ HARMS = {
     "blocked": (MAIN, "a user cannot finish a task the product offers, and no retry, other page, or other device gets it done"),
     "requirement": (MAIN, "a line of `Done when` or an approved requirement is not met, or a required check fails; quote it"),
     "degraded": ((LEVELS[1], LEVELS[1], LEVELS[0], LEVELS[0]), "wrong, missing, or confusing, but a user can still finish the task or put it right"),
-    "none": ((LEVELS[0],) * 4, "no failure a user meets: polish, naming, or a missing test for code that works"),
+    "none": ((LEVELS[0],) * 4, "no failure a user meets: polish, naming, a missing test for code that works, or a slowdown, size, or cost that people would not notice"),
 }
 TRIGGERS = {
     "normal": "ordinary use, or an attacker who only needs to try",
