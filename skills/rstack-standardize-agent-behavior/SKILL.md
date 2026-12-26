@@ -60,7 +60,7 @@ In a plan with several tasks, mark each one `Launch` or `Later`. `Launch` means 
 
 ### Brief workers
 
-During planning, agree on the observable outcome, the constraints that must still hold, and the evidence that will prove them. For a small, settled change, capture them in the task brief. For a multi-task plan, record the overall outcome in the plan and give each task its own verifiable contribution. Write these as a short `Done when` list of at most seven lines, and split a task that needs more. The list goes unchanged into the implementation and the review brief. Carry those criteria through execution and review. Reopen them only when new evidence reveals a material decision about the approved outcome or scope.
+During planning, agree on the observable outcome, the constraints that must still hold, and the evidence that will prove them. For a small, settled change, capture them in the task brief. For a multi-task plan, record the overall outcome in the plan and give each task its own verifiable contribution. Write these as a short `Done when` list of at most seven lines, and split a task that needs more. The list goes unchanged into the implementation and the review brief, together with the checks below. Carry those criteria through execution and review. Reopen them only when new evidence reveals a material decision about the approved outcome or scope.
 
 Start delegated tasks and independent reviews in a fresh context, using the harness's no-history option when available. Give the worker the approved goal, scope, relevant constraints, exact checkout or diff, verification criteria, and pointers to the spec or evidence it needs. Keep coordinator transcripts, unrelated plans, and full passing logs out of the brief. For continuation in a new context, use the model-switch handoff below. When only review remains, brief a read-only reviewer on the exact revision and outstanding findings and reuse applicable verification evidence. Follow the repository's rules for when checks must run again.
 
@@ -97,6 +97,18 @@ Before implementation starts, a fresh reviewer compares the sheet with the code 
 The task review checks every row first, then looks for cases the sheet lacks. For each one found, add the row and check its siblings: the same store with the other events, and the same event with the other stores. If the repository keeps retrospectives, record a kind of failure that other tasks can meet there, and read the matching ones before writing the next sheet.
 
 A task that is not high-risk needs no sheet. One passing review on its final commit is enough.
+
+## Agree on the review before coding
+
+A reviewer who looks for something the executor was never told sends back work that followed its brief. So the review is written first, and both sides get the same text.
+
+1. When the plan is ready, start a fresh reviewer on the Review model with a brief that begins with `# Read-only`. It reads the plan, the spec, and `AGENTS.md`, and returns two lists: where the plan contradicts itself or the repository's rules, and for each task 1 to 10 checks, each a way to break the work with the result that must hold. A check names every route to the same data or action, not one example. One such review covers the whole plan.
+2. Settle the contradictions in the plan. Ask the user only when the approved outcome changes.
+3. Put each task's list in its brief under `## Checks`, numbered `C1`, `C2`. A small task that is not high-risk can say `No checks: <reason>` instead.
+4. The executor shows each check with a command that fails when it does not hold, and hands over the `merge_gates.py` receipt of its final commit.
+5. The reviewer runs those commands first, then looks for what the list lacks. It stays free to report anything.
+
+A finding outside the list is a gap in the plan. It blocks by its severity like any other, but the plan is what failed: add it as a check to the open tasks it can also hit.
 
 ## Triage findings
 

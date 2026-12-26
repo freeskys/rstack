@@ -46,6 +46,44 @@ class TriageTest(unittest.TestCase):
                         self.assertEqual((code, err), (0, ""))
                         self.assertIn(f"[{expected}] F1: a title (src/a.py:3)", out)
 
+    def test_the_origin_follows_from_facts(self):
+        rule = {"harm": "requirement", "quote": "every table has an index"}
+        (self.root / "task.md").write_text("# Task\n## Done when\n- every table has an index\n")
+        (self.root / "AGENTS.md").write_text("every table has an index\n")
+        for name, more, origin in (("a listed check", {"check": "C2"}, "contract"), ("a late check", {"check": "A1"}, "plan-gap"),
+                                   ("nobody listed it", {}, "plan-gap"), ("goal", {**rule, "source": str(self.root / "task.md")}, "contract"),
+                                   ("repository", {**rule, "source": str(self.root / "AGENTS.md")}, "repo-rule"),
+                                   ("the fix", {"check": "C2", "from_fix": RUN}, "fix-caused")):
+            with self.subTest(name):
+                code, out, err = self.triage([finding(**more)])
+                self.assertEqual((code, err), (0, ""))
+                self.assertIn(f"## Origin\n1. {origin}: F1", out)
+        self.assertNotIn("## Origin", self.triage([finding(before=RUN)])[1])
+        for wrong in ("2", "C", "", 2, "the second one"):
+            with self.subTest(wrong=wrong):
+                code, _, err = self.triage([finding(check=wrong)])
+                self.assertEqual(code, 2)
+                self.assertIn("check", err)
+
+    def test_an_origin_never_softens_the_verdict(self):
+        for more in ({}, {"check": "A1"}, {"check": "C1"}):
+            self.assertIn("Verdict: CHANGES NEEDED", self.triage([finding(harm="blocked", **more)])[1])
+
+    def test_stats_count_rounds_and_origins(self):
+        folder = self.root / "notes"
+        folder.mkdir()
+        blocked = finding(harm="blocked", check="C1")
+        for name, found in (("a-1", []), ("b-1", [finding(harm="blocked")]), ("c-1", [blocked, finding("F2")]),
+                            ("c-2", [{**blocked, "fixed": FIXED}, finding("F2"), finding("F3", harm="blocked", from_fix=RUN)])):
+            (folder / f"{name}.json").write_text(json.dumps(found))
+        (folder / "gates-1.json").write_text('{"lint": {"exit": 0}}')
+        (folder / "broken-1.json").write_text('[{"id": "F1"}]')
+        done = subprocess.run([sys.executable, str(SCRIPT), "--stats", str(folder)], capture_output=True, text=True, cwd=self.root)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.splitlines(), [
+            "tasks reviewed: 3", "first review passed: 1 of 3", "first review passed, plan gaps aside: 2 of 3", "reviews per task: 1.33",
+            "blocking findings: contract 1, fix-caused 1, plan-gap 1", "not read: broken-1.json"])
+
     def test_a_size_nobody_reaches_is_measured_not_claimed(self):
         run = {"command": "review with 59900 backticks", "output": "exit 1"}
         size = {"what": "backticks in a row", "fails_at": 59900, "largest": 5, "samples": 12,

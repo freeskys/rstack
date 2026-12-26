@@ -9,7 +9,7 @@ from pathlib import Path
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
 ORCA = "rstack-standardize-agent-behavior-with-orca/scripts/"
-GOAL = "## Done when\n- The function f returns two.\n"
+GOAL = "## Done when\n- The function f returns two.\n## Checks\n- C1: call f twice\n"
 RUN = {"command": "python3 tests/t.py", "output": "3"}
 
 
@@ -60,13 +60,16 @@ class WorkflowTest(unittest.TestCase):
         self.start(task)
         built = self.commit("src/a.py", "def f(): return 3\n")
 
-        self.start(self.note("r1.md", f"# Review 1\nFindings: {first}\nReal run: {self.note('run.txt', 'f() -> 3')}\n{GOAL}{questions}"))
+        evidence, shown = self.note("checks.txt", f"C1: {sys.executable} -B -c 'import sys; sys.path.insert(0, \"src\"); from a import f; f(); f()'\n"), self.notes / "c.json"
+        self.script("rstack-proof/scripts/merge_gates.py", evidence, "--receipt", shown)
+        self.start(self.note("r1.md", f"# Review 1\nFindings: {first}\nTask: {task}\nCommit: {built}\nEvidence: {evidence}\nReceipt: {shown}\n"
+                                      f"Real run: {self.note('run.txt', 'f() -> 3')}\n{GOAL}{questions}"))
         wrong = {"id": "F1", "title": "wrong value", "location": "src/a.py:1", "harm": "requirement", "trigger": "normal",
                  "quote": "function f returns two", "source": task, "run": RUN}
         self.note("f-1.json", [wrong])
         self.assertIn("CHANGES NEEDED", self.script(triage, first))
 
-        fix = f"# Fix round 1\nFindings: {first}\n## Fix\n1. [High] F1: wrong value\n"
+        fix = f"# Fix round 1\nFindings: {first}\nRule F1: f returns two for every caller; f has one body\n## Fix\n1. [High] F1: wrong value\n"
         check = ("rstack-changes-model/scripts/start_worker.py", "--check")
         self.script(*check, self.note("fix.md", fix))
         self.assertIn("X9", self.script(*check, self.note("creep.md", fix + "2. [Low] X9: nicer name\n"), passes=False))
@@ -77,7 +80,7 @@ class WorkflowTest(unittest.TestCase):
         proof, gates, receipt = self.notes / "p1.json", self.note("gates.txt", f"test: {sys.executable} -B tests/t.py\n"), self.notes / "g.json"
         self.script("rstack-proof/scripts/prove_fix.py", "--base", built, "--tests", "tests/*", "--receipt", proof, "--",
                     sys.executable, "-B", "tests/t.py")
-        self.start(self.note("r2.md", f"# Review 2\nFindings: {second}\nPrevious: {first}\nCommit: {fixed}\nProof F1: {proof}\n"
+        self.start(self.note("r2.md", f"# Review 2\nFindings: {second}\nPrevious: {first}\nTask: {task}\nCommit: {fixed}\nProof F1: {proof}\n"
                                       f"{GOAL}{questions}"))
         late = {"id": "N1", "title": "late", "location": "src/a.py:1", "harm": "blocked", "trigger": "normal", "run": RUN}
         self.note("f-2.json", [{**wrong, "fixed": {**RUN, "receipt": str(proof)}}, late])

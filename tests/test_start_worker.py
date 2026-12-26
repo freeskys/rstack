@@ -69,7 +69,7 @@ class StartWorkerTest(unittest.TestCase):
         findings.write_text(json.dumps([{**facts, "id": "H1", "harm": "blocked"}, {**facts, "id": "M1", "harm": "degraded"},
                                         {**facts, "id": "M2", "harm": "degraded", "approved": "yes"}]))
         brief, head = self.root / "brief.md", f"# Fix round 1\nFindings: {findings}\n"
-        good = "## Fix\n1. [High] H1: t\n   - detail\n2. [Medium, user approved] M2: t\n## Checks\n- lint\n"
+        good = "Rule H1: every save checks its owner; searched all callers\nRule M2: none elsewhere\n## Fix\n1. [High] H1: t\n   - detail\n2. [Medium, user approved] M2: t\n## Checks\n- lint\n"
         asked = subprocess.run([sys.executable, str(TRIAGE), "--questions"], capture_output=True, text=True, check=True).stdout
         two, three = self.root / "findings 2.json", self.root / "findings 3.json"
         redone = self.root / "redo 2.json"
@@ -83,7 +83,9 @@ class StartWorkerTest(unittest.TestCase):
         output = self.root / "real run.txt"
         output.write_text("exit 0\n")
         (self.root / "empty.txt").write_text("")
-        unrun, ran = goal + asked, f"Real run: {output}\n"
+        told = self.root / "told.md"
+        (self.root / "told.md.sent").write_text(goal)
+        unrun, ran = f"Task: {told}\n{goal}{asked}", f"Real run: {output}\n"
         asked = ran + unrun
         sha, passed = "a" * 40, self.root / "passed 1.json"
         passed.write_text(json.dumps([{**facts, "id": "M1", "harm": "degraded"}]))
@@ -93,18 +95,22 @@ class StartWorkerTest(unittest.TestCase):
         again = f"# Review 2: task 4, fix round 1\nFindings: {two}\nPrevious: {findings}\nCommit: {sha}\n"
         third = again.replace("Review 2", "Review 3").replace(str(two), str(three)).replace(str(findings), str(redone))
         third = third.replace(str(three), str(self.root / "redo 3.json"))
-        task = f"# Fix the login page\nStart: {sha}\nFiles: src/*, tests/*\nPriority: Launch\nNot high-risk: it changes one label\n{goal}"
+        task = f"# Fix the login page\nStart: {sha}\nFiles: src/*, tests/*\nPriority: Launch\nNot high-risk: it changes one label\nNo checks: one label\n{goal}"
         parts = {"Never": "no login without a password", "Access": "none", "Stores": "none", "Events": "none", "Open decisions": "none"}
         for name, left_out in (("sheet.md", ""), ("thin.md", "Events")):
             (self.root / name).write_text("".join(f"## {part}\n{'' if part == left_out else '- ' + line}\n" for part, line in parts.items()))
         sheet, thin = (f"Risk sheet: {self.root / name}\n" for name in ("sheet.md", "thin.md"))
         proofs = f"Proof H1: {proved}\nNo proof M2: docs only\n"
+        checks = "## Checks\n- C1: log in without a password\n"
+        risky = task.replace("Not high-risk: it changes one label\nNo checks: one label\n", f"{sheet}Model chosen by user: use m\n") + checks
         cases = {
             "right": (head + good, None),
             "deferred one": (head + good.replace("## Checks", "3. [Medium] M1: small\n## Checks"), "M1"),
             "relabelled": (head + good.replace("## Checks", "3. [High] M1: small\n## Checks"), "M1"),
             "unknown": (head + good.replace("## Checks", "- [High] X9: extra\n## Checks"), "X9"),
             "missing blocker": (head + "## Fix\n1. [Medium, user approved] M2: t\n", "H1"),
+            "fix without the rule it broke": (head + good.replace("Rule H1: every save checks its owner; searched all callers\n", ""), "Rule <ID>:"),
+            "fix with an empty rule": (head + good.replace("none elsewhere", ""), "M2"),
             "no findings file": ("# Fix round 1\n" + good, "Findings:"),
             "lost findings file": ("# Fix round 1\nFindings: /no/such-1.json\n" + good, "/no/such-1.json"),
             "no list": (head + "Fix exactly these:\n1. [High] H1\n", "H1"),
@@ -144,7 +150,13 @@ class StartWorkerTest(unittest.TestCase):
             "round skipped": (third.replace("redo 2.json", "redo 1.json") + chose + proofs + asked, "redo 2.json"),
             "title without a round": (f"# Review: task 4\nFindings: /new-1.json\n{asked}", "# Review <number>"),
             "task": (task, None),
-            "risky task": (task.replace("Not high-risk: it changes one label\n", sheet), None),
+            "risky task": (risky, None),
+            "risky task without checks": (risky.replace(checks, "No checks: too small\n"), "## Checks"),
+            "risky task on a light model": (risky.replace("Model chosen by user: use m\n", ""), "plan-tier"),
+            "task without checks": (task.replace("No checks: one label\n", ""), "## Checks"),
+            "task with an unnumbered check": (task + "## Checks\n- log in twice\n", "C1: "),
+            "task with one check twice": (task + checks + "- C1: again\n", "C1"),
+            "task with eleven checks": (task + "## Checks\n" + "".join(f"- C{n}: x\n" for n in range(1, 12)), "10"),
             "task with a thin risk sheet": (task.replace("Not high-risk: it changes one label\n", thin), "Events"),
             "task that does not say its risk": (task.replace("Not high-risk: it changes one label\n", ""), "Risk sheet:"),
             "task without a reason": (task.replace("it changes one label", ""), "Risk sheet:"),
@@ -166,6 +178,103 @@ class StartWorkerTest(unittest.TestCase):
                 self.assertEqual((code, len(calls)), (1, 0) if refused else (0, 1), out)
                 if refused:
                     self.assertIn(refused, out["error"])
+
+    def test_a_review_asks_only_what_the_executor_was_told(self):
+        questions = subprocess.run([sys.executable, str(TRIAGE), "--questions"], capture_output=True, text=True, check=True).stdout
+        git = lambda *args: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=self.tree,  # noqa: E731
+                                           capture_output=True, text=True, check=True).stdout.strip()
+        git("init", "-q")
+        git("commit", "-qm", "a", "--allow-empty")
+        sha = git("rev-parse", "HEAD")
+        run, gates, receipt = self.root / "run.txt", self.root / "gates.txt", self.root / "receipt.json"
+        run.write_text("exit 0\n")
+        gates.write_text("C1: true\nC2: true\n")
+        merge = SCRIPT.parents[2] / "rstack-proof/scripts/merge_gates.py"
+        subprocess.run([sys.executable, str(merge), str(gates), "--receipt", str(receipt)], cwd=self.tree, check=True, capture_output=True)
+        task, brief = self.root / "task.md", self.root / "review.md"
+        agreed = "## Done when\n1. Sign in works.\n## Checks\n- C1: sign in twice\n  at the same time\n- C2: sign in after a restart\n"
+        text = f"# Fix login\nStart: {sha}\nFiles: src/*\nPriority: Launch\nNot high-risk: text\n{agreed}"
+        task.write_text(text)
+        lines = (f"# Review 1: login\nFindings: {self.root / 'r-1.json'}\nTask: {task}\nCommit: {sha}\nWorktree: {self.tree}\n"
+                 f"Real run: {run}\nEvidence: {gates}\nReceipt: {receipt}\n")
+        good = lines + agreed + questions
+
+        def review(content, *model):
+            brief.write_text(content)
+            code, out, _ = self.start("--agent", "claude", *model, brief=str(brief))
+            return code, out.get("error", "")
+
+        self.assertIn("never sent", review(good)[1])
+        self.assertEqual(self.start("--agent", "claude", brief=str(task), START_EXIT="3")[0], 3)
+        self.assertIn("never sent", review(good)[1], "a failed start told the executor nothing")
+        self.assertEqual(self.start("--agent", "claude", brief=str(task))[0], 0)
+        self.assertEqual(review(good), (0, ""))
+        gates.write_text("C1: true\nC2: false\n")
+        self.assertIn("C2", review(good)[1])
+        gates.write_text("C1: true\nC2: true\n")
+        late = "## Added after the work started\n- A1: sign in on a tablet\n"
+        for name, content, word in (
+                ("a private check", good.replace("## Done when", "Also check: tablets\n## Done when", 1), "Also check: tablets"),
+                ("a private section", good + "## Focus\n- tablets\n", "## Focus"),
+                ("a second list of checks", good + "\n## Checks\n- C9: tablets\n", "## Checks"),
+                ("prose inside a list", good.replace("- C2:", "Look hard at tablets.\n- C2:"), "Look hard"),
+                ("prose after the questions", good + "\nAlso try tablets.\n", "Also try tablets."),
+                ("a check the executor never got", good.replace("- C2:", "- C3: tablets\n- C2:"), "## Checks"),
+                ("a check left out", good.replace("- C2: sign in after a restart\n", ""), "## Checks"),
+                ("another goal", good.replace("Sign in works.", "Sign in is fast."), "## Done when"),
+                ("no task", good.replace(f"Task: {task}\n", ""), "Task:"),
+                ("no evidence", good.replace(f"Evidence: {gates}\n", ""), "C1"),
+                ("evidence without a commit", good.replace(f"Commit: {sha}\n", ""), "Commit:"),
+                ("lost receipt", good.replace(str(receipt), "/no/such.json"), "C1"),
+                ("a late check without its number", good + late.replace("A1: ", ""), "A1: ")):
+            with self.subTest(name):
+                code, error = review(content)
+                self.assertEqual(code, 1)
+                self.assertIn(word, error)
+        excused = good.replace(f"Evidence: {gates}\nReceipt: {receipt}\n", "No evidence C1: needs a device\nNo evidence C2: needs a device\n")
+        for name, content in (("late check", good + late), ("working rules", good + "## Working rules\nTwo suites at a time.\n"),
+                              ("no command can show it", excused), ("other list marks", good.replace("1. Sign", "- Sign"))):
+            with self.subTest(name):
+                self.assertEqual(review(content), (0, ""))
+        self.assertIn("lighter", review(good, "--model", "claude-sonnet-5-6")[1])
+        self.assertEqual(review(good, "--model", "claude-opus-5-6")[0], 0)
+
+        task.write_text(text + "- C3: tablets\n")
+        self.assertEqual(review(good)[0], 0, "an edit the executor never got changes nothing")
+        subprocess.run([sys.executable, str(SCRIPT), "--check", str(task)], check=True, capture_output=True)
+        self.assertIn("## Checks", review(good)[1])
+
+    def test_the_review_brief_is_written_from_what_was_sent(self):
+        task = self.root / "task.md"
+        (self.root / "task.md.sent").write_text("## Done when\n1. Sign in works.\n## Checks\n- C1: sign in twice\n")
+        sha, run = "a" * 40, {"command": "x", "output": "y"}
+        write = lambda number: subprocess.run([sys.executable, str(SCRIPT), "--review", str(task), str(self.root / f"r-{number}.json"), sha],  # noqa: E731
+                                              capture_output=True, text=True)
+        brief = self.root / "review.md"
+        brief.write_text(write(1).stdout)
+        self.assertIn("Real run:", self.start("--agent", "claude", brief=str(brief))[1]["error"])
+        output = self.root / "run.txt"
+        output.write_text("exit 0\n")
+        filled = brief.read_text().replace("Real run:", f"Real run: {output}").replace("Evidence:\nReceipt:\n", "No evidence C1: device\n")
+        brief.write_text(filled)
+        self.assertEqual(self.start("--agent", "claude", brief=str(brief))[0], 0)
+        (self.root / "r-1.json").write_text(json.dumps([{"id": "F1", "title": "t", "location": "a:1", "harm": "blocked", "trigger": "normal", "run": run}]))
+        second = write(2).stdout
+        self.assertIn(f"# Review 2\n", second)
+        self.assertIn(f"Previous: {self.root / 'r-1.json'}\n", second)
+        self.assertIn("Proof F1:\n", second)
+        brief.write_text(second.replace("Proof F1:", "No proof F1: docs"))
+        self.assertEqual(self.start("--agent", "claude", brief=str(brief))[0], 0)
+        (self.root / "task.md.sent").unlink()
+        self.assertEqual(write(1).returncode, 1)
+
+    def test_a_high_risk_task_starts_on_a_plan_tier_model(self):
+        sheet, task = self.root / "sheet.md", self.root / "task.md"
+        sheet.write_text("".join(f"## {part}\nnone\n" for part in ("Never", "Access", "Stores", "Events", "Open decisions")))
+        task.write_text(f"# T\nStart: {'a' * 40}\nFiles: a\nPriority: Launch\nRisk sheet: {sheet}\n## Done when\n- a\n## Checks\n- C1: b\n")
+        for model, code in ((("--model", "claude-opus-5-6"), 0), (("--model", "claude-sonnet-5-6"), 1), (("--model", "vendor/other"), 1), ((), 1)):
+            with self.subTest(model):
+                self.assertEqual(self.start("--agent", "claude", *model, brief=str(task))[0], code)
 
     def test_session_harness_gets_the_brief_after_the_screen_shows_the_model(self):
         code, out, calls = self.start("--agent", "opencode", "--model", "vendor/fast-model-v4.1-flash")

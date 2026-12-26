@@ -41,7 +41,7 @@ Any vendor can fill any role: Planning, Execution, or Review. These are the mode
 | Antigravity | `gemini-4-carbon-medium` | `gemini-4-hydrogen-medium` | `medium` when the listed ID has that suffix |
 | Grok Build | `grok-4.7` | `grok-4.7` | `medium` |
 
-Planning and Review use the stronger plan tier; Execution uses the lighter execute tier. Grok Build has one tier, so `grok-4.7` serves every role; do not substitute a fast variant. For Antigravity, take the exact Gemini 4 ID from `agy models`, including any effort suffix.
+Planning and Review use the stronger plan tier; Execution uses the lighter execute tier, except for a [high-risk](../rstack-standardize-agent-behavior/SKILL.md#settle-risk-cases-before-coding) task. That one uses the plan tier of the Execution harness, or, when that harness has no tier, of the first harness in the Review order whose vendor is not the reviewer's. Grok Build has one tier, so `grok-4.7` serves every role; do not substitute a fast variant. For Antigravity, take the exact Gemini 4 ID from `agy models`, including any effort suffix.
 
 OpenCode, Pi, and Kilo Code have no named tier. Any role can use an ID from `opencode models`, `pi --list-models`, or `kilo models`, at `medium`, except OpenCode, which saves `default` because it accepts no effort.
 
@@ -112,13 +112,30 @@ Start every worker with one command, whatever its harness and model:
 python3 "<directory-of-this-skill>/scripts/start_worker.py" --agent <harness> --model <model> --effort <effort> --worktree <selector> -- --run <run-id> --from <terminal> --spec-file <brief> --task-title <title>
 ```
 
-A task brief needs the lines `Start: <full start commit>`, `Files: <glob>, <glob>`, and `Priority: Launch` or `Priority: Later`, a line `Risk sheet: <path>` or `Not high-risk: <reason>`, and a `## Done when` list of 1 to 7 results someone can check. [Settle risk cases before coding](../rstack-standardize-agent-behavior/SKILL.md#settle-risk-cases-before-coding) says which tasks are high-risk and what the sheet holds. `Files:` lists every path the task may change, tests included. A `Later` task also needs `User chose: <their words>`. A brief that changes nothing starts with `# Read-only` instead.
+A task brief needs the lines `Start: <full start commit>`, `Files: <glob>, <glob>`, and `Priority: Launch` or `Priority: Later`, a line `Risk sheet: <path>` or `Not high-risk: <reason>`, and a `## Done when` list of 1 to 7 results someone can check. It also lists under `## Checks` how the reviewer will try to break the work, as 1 to 10 items `- C1: <attack and the result that must hold>`, or has a line `No checks: <reason>`; [Agree on the review before coding](../rstack-standardize-agent-behavior/SKILL.md#agree-on-the-review-before-coding) says who writes them. A high-risk task always has checks and starts only on a plan-tier model from the table above; for another one, add the user's words in a line `Model chosen by user: <words>`. [Settle risk cases before coding](../rstack-standardize-agent-behavior/SKILL.md#settle-risk-cases-before-coding) says which tasks are high-risk and what the sheet holds. `Files:` lists every path the task may change, tests included. A `Later` task also needs `User chose: <their words>`. A brief that changes nothing starts with `# Read-only` instead.
+
+The command keeps what the executor was told in `<brief>.sent`, next to the brief. When you change the checks after the start, send the new brief to the worker and run `--check` on it, which saves the new text. Do the same once before inline work without a worker.
+
+Let the command write the review brief, then fill in the empty lines:
+
+```bash
+python3 "<directory-of-this-skill>/scripts/start_worker.py" --review <task-brief> <findings-N.json> <full commit> > <review-brief>
+```
+
+| Line | Holds |
+| --- | --- |
+| `Evidence: <file>` | One line `C1: <command>` for each check; the command fails when the check does not hold |
+| `Receipt: <file>` | The `merge_gates.py` receipt of that file on the reviewed commit |
+| `No evidence C2: <reason>` | For a check that no command can show |
+| `Worktree: <path>` | The checkout to review, when it is not the current directory |
+
+A review brief whose `## Done when` or `## Checks` differ from the `.sent` file is refused, and so is any other text that says what to look at. Something you thought of later goes under `## Added after the work started` as `- A1: ...`, where it counts as a gap in the plan; when the executor can still take it, send it there first. `## Working rules` holds how to work, such as limits of the machine, never what to look for. A review on the lighter model of a harness is refused without `Model chosen by user:`.
 
 Number the findings files of one task `<task>-1.json`, `<task>-2.json`, and so on, and keep them: the command counts the rounds from them, not from the title.
 
 Check a fix brief that you `send` to a running worker with `start_worker.py --check <brief>` first. It applies the same rules and starts nothing.
 
-It refuses a fix brief whose `## Fix` items differ from the [triage](../rstack-triage/SKILL.md) of the findings file it names, a review brief without the triage questions or a `## Done when` list, and a later round that does not name the earlier findings file. The first review names the output of one real run in a line `Real run: <file>`, or `No real run: <reason>`: run the reviewed commit yourself through its normal entry point, with the real programs it calls and a safe stand-in only for what must not be changed, such as production data. Tests with stubs accept a command that the real program refuses. A review after fixes also names the full commit in a line `Commit: <sha>`, and for every finding that was due a line `Proof <ID>: <receipt>` from [prove_fix.py](../rstack-proof/SKILL.md) or `No proof <ID>: <reason>`. A receipt that is not `PROVED`, is for another commit, or repeats another finding's test command is refused. From fix round 2 and review 3 the brief needs a line `User chose: <their words>`, and that fix brief also the lines `Last round failed because:` and `Different now:`. For a harness that needs a session first, it also submits a brief that was left in the input box; `"submitted": false` means the worker exists but is not working, so look at its terminal.
+It refuses a fix brief whose `## Fix` items differ from the [triage](../rstack-triage/SKILL.md) of the findings file it names or that lacks a line `Rule <ID>: <the rule it broke, and every other place that can break it>` for one of them, a review brief without the triage questions or a `## Done when` list, and a later round that does not name the earlier findings file. The first review names the output of one real run in a line `Real run: <file>`, or `No real run: <reason>`: run the reviewed commit yourself through its normal entry point, with the real programs it calls and a safe stand-in only for what must not be changed, such as production data. Tests with stubs accept a command that the real program refuses. A review after fixes also names the full commit in a line `Commit: <sha>`, and for every finding that was due a line `Proof <ID>: <receipt>` from [prove_fix.py](../rstack-proof/SKILL.md) or `No proof <ID>: <reason>`. A receipt that is not `PROVED`, is for another commit, or repeats another finding's test command is refused. From fix round 2 and review 3 the brief needs a line `User chose: <their words>`, and that fix brief also the lines `Last round failed because:` and `Different now:`. For a harness that needs a session first, it also submits a brief that was left in the input box; `"submitted": false` means the worker exists but is not working, so look at its terminal.
 
 Everything after `--` goes to `worker-start` unchanged. Add `--orca <executable>` for a workflow-pinned one.
 

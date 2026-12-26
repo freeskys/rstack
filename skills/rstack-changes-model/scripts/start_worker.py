@@ -7,8 +7,11 @@ after the screen shows that model. Everything after `--` goes to `worker-start` 
 A fix brief whose items differ from the triage of its findings file is refused before anything starts, and so is
 a later review of a fix that has neither a `prove_fix.py` receipt nor a reason for having none. A first review
 needs the output of one real run, or a reason for having none. A task brief needs
-its goal, start commit, allowed files, priority, and a risk sheet or the reason for having none. The findings files already saved show which round is next.
+its goal, checks, start commit, allowed files, priority, and a risk sheet or the reason for having none. The findings files already saved show which round is next.
 `start_worker.py --check <brief>` applies the same rules and starts nothing.
+
+An accepted task brief is saved as `<brief>.sent`: what the executor was told. A review brief that asks for anything else is refused.
+`start_worker.py --review <task-brief> <findings-N.json> <commit>` prints a review brief from it, with the lines to fill in left empty.
 """
 from __future__ import annotations
 
@@ -21,15 +24,21 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from catalog import SESSION_HARNESSES, resolve_orca_cli  # noqa: E402
+from catalog import SESSION_HARNESSES, read_defaults, resolve_orca_cli  # noqa: E402
 
 TRIAGE = Path(__file__).resolve().parents[2] / "rstack-triage/scripts/triage.py"
+GATES = Path(__file__).resolve().parents[2] / "rstack-proof/scripts/merge_gates.py"
 
 CREATE_SECONDS = 120
 SCREEN_READS = 10
-MOST_GOALS = 7
+MOST_GOALS, MOST_CHECKS = 7, 10
 SHEET_PARTS = ("Never", "Access", "Stores", "Events", "Open decisions")
 REVIEW_BRIEF = re.compile(r"\A# Review\b")
+REVIEW_LINE = re.compile(r"(?:Findings|Previous|Task|Commit|Worktree|Evidence|Receipt|Real run|No real run|User chose|Model chosen by user"
+                         r"|Proof \S+|No proof \S+|No evidence C\d+):")
+LATE = "Added after the work started"
+# shortcut: nothing reads what stands under Working rules; compare it with a fixed text when private checks turn up there
+FREE = "Working rules"
 FIX_BRIEF = re.compile(r"^#+ Fix(?:$| round\b| these\b| findings\b)", re.MULTILINE)
 
 
@@ -50,11 +59,49 @@ def fix_items(text: str) -> set[str]:
     return {re.split(r":| \(", item, maxsplit=1)[0].strip() for item in items}
 
 
+def listed(text: str, name: str) -> list[str]:
+    """The items of the list under a heading, without their marks and line breaks."""
+    part = re.search(rf"^## {name}\b.*\n((?:\s*\n|[ \t]+\S.*\n?|(?:\d+\.|[-*]) +\S.*\n?)*)", text, re.MULTILINE)
+    return [" ".join(item.split()) for item in re.split(r"^(?:\d+\.|[-*]) +", part.group(1), flags=re.MULTILINE)[1:]] if part else []
+
+
 def check_goals(text: str) -> None:
-    part = re.search(r"^## Done when\b.*\n((?:\s*\n|[ \t]+\S.*\n?|(?:\d+\.|[-*]) +\S.*\n?)*)", text, re.MULTILINE)
-    goals = re.findall(r"^(?:\d+\.|[-*]) ", part.group(1), re.MULTILINE) if part else []
+    goals = listed(text, "Done when")
     if not 1 <= len(goals) <= MOST_GOALS:
         raise StartError(f"a brief lists what the task must do under '## Done when', in 1 to {MOST_GOALS} items; it has {len(goals)}")
+
+
+def numbered(items: list[str], letter: str, name: str) -> list[str]:
+    ids = [found.group(1) if (found := re.match(rf"({letter}\d+): \S", item)) else "" for item in items]
+    if "" in ids or len(set(ids)) < len(ids):
+        raise StartError(f"each item under '## {name}' starts with its own number, such as '{letter}1: '; found {[item[:40] for item in items]}")
+    return ids
+
+
+def check_checks(text: str) -> None:
+    """How the reviewer will try to break the task, told to the executor before the work starts."""
+    checks = numbered(listed(text, "Checks"), "C", "Checks")
+    if len(checks) > MOST_CHECKS:
+        raise StartError(f"'## Checks' holds at most {MOST_CHECKS} items, it has {len(checks)}: keep the most harmful, or split the task")
+    risky = re.search(r"^Risk sheet:", text, re.MULTILINE)
+    if not checks and (risky or not re.search(r"^No checks:[ \t]*\S", text, re.MULTILINE)):
+        raise StartError("a task brief lists under '## Checks' how the reviewer will try to break the work"
+                         + ("; a high-risk task always has some" if risky else ", or has a line 'No checks: <reason>'"))
+
+
+def check_tier(text: str, model: str | None, review: bool) -> None:
+    """A high-risk task is built, and every task is reviewed, by a model that is not the lighter one of its harness."""
+    if re.search(r"^Model chosen by user:[ \t]*\S", text, re.MULTILINE):
+        return
+    tiers = read_defaults()["tiers"]
+    plan, light = ({row[name].strip("`") for row in tiers} for name in ("Plan tier", "Execute tier"))
+    name = (model or "").rsplit("/", 1)[-1]
+    if review and name in light - plan:
+        raise StartError(f"{model} is the lighter model of its harness: review with a plan-tier model, or add their words in a line "
+                         "'Model chosen by user: <words>'")
+    if not review and re.search(r"^Risk sheet:", text, re.MULTILINE) and name not in plan:
+        raise StartError(f"a high-risk task is built by a plan-tier model ({', '.join(sorted(plan))}), not {model}: choose one, or add the "
+                         "user's words in a line 'Model chosen by user: <words>'")
 
 
 def check_task(text: str) -> None:
@@ -75,6 +122,7 @@ def check_task(text: str) -> None:
         raise StartError("a task brief needs a line 'Risk sheet: <path>' or 'Not high-risk: <reason>'")
     if re.search(r"^Priority:[ \t]*Later", text, re.MULTILINE) and not re.search(r"^User chose:[ \t]*\S", text, re.MULTILINE):
         raise StartError("this task is for later: ask the user, and add their words in a line 'User chose: <words>'")
+    check_checks(text)
 
 
 def check_round(files: dict[str, str], number: int, review: bool) -> None:
@@ -96,12 +144,16 @@ def check_round(files: dict[str, str], number: int, review: bool) -> None:
         raise StartError(f"the review before round {number} is in {before}, not {files['Previous']}")
 
 
-def check_proofs(text: str, previous: str) -> None:
-    """Each fix of the round before has a receipt for the reviewed commit, or a reason for having none."""
-    done = run([sys.executable, str(TRIAGE), previous])
+def due_fixes(findings: str) -> list[str]:
+    done = run([sys.executable, str(TRIAGE), findings])
     if done.returncode:
         raise StartError(done.stderr.strip())
-    due = {item.rsplit("] ", 1)[-1] for item in fix_items(done.stdout)}
+    return sorted(item.rsplit("] ", 1)[-1] for item in fix_items(done.stdout))
+
+
+def check_proofs(text: str, previous: str) -> None:
+    """Each fix of the round before has a receipt for the reviewed commit, or a reason for having none."""
+    due = set(due_fixes(previous))
     if not due:
         return
     commit = re.search(r"^Commit: *([0-9a-f]{40}) *$", text, re.MULTILINE)
@@ -139,16 +191,93 @@ def check_real_run(text: str) -> None:
                          "or 'No real run: <reason>'")
 
 
-def check_brief(rest: list[str]) -> None:
+def sent_copy(task: Path) -> Path:
+    return task.with_name(f"{task.name}.sent")
+
+
+def told(task: str) -> str:
+    path = sent_copy(Path(task))
+    if not path.is_file():
+        raise StartError(f"the task brief {task} was never sent: start its worker with this command, or run --check on it before the work "
+                         "starts when no worker is used")
+    return path.read_text()
+
+
+def check_same_exam(text: str, files: dict[str, str], questions: str) -> list[str]:
+    """The reviewer checks what the executor was told; anything thought of later is marked as such."""
+    if "Task" not in files:
+        raise StartError("a review brief names the task brief in a line 'Task: <path>'")
+    sent = told(files["Task"])
+    section, seen = None, set()
+    for line in text.replace(questions, "## Questions").splitlines()[1:]:
+        if line.startswith("## "):
+            section = line[3:].strip()
+            known = section in {"Done when", "Checks", "Questions", LATE, FREE} - seen
+            seen.add(section)
+        else:
+            item = section in ("Done when", "Checks", LATE) and re.match(r"(?:\d+\.|[-*]) +\S|[ \t]+\S", line)
+            known = not line.strip() or section == FREE or item or section is None and REVIEW_LINE.match(line)
+        if not known:
+            raise StartError(f"the executor was never told this: {line.strip()[:120]!r}. Put a check into the task's '## Checks' before the work "
+                             f"starts, or under '## {LATE}'; how to work goes under '## {FREE}'")
+    for name in ("Done when", "Checks"):
+        if listed(sent, name) != listed(text, name):
+            raise StartError(f"'## {name}' differs from what the executor was sent in {sent_copy(Path(files['Task']))}; "
+                             f"put an item that came later under '## {LATE}', numbered A1, A2")
+    numbered(listed(text, LATE), "A", LATE)
+    return numbered(listed(sent, "Checks"), "C", "Checks")
+
+
+def check_evidence(text: str, files: dict[str, str], checks: list[str]) -> None:
+    """Each check has a command that passed on the reviewed commit, or a reason for having none."""
+    due = [name for name in checks if not re.search(rf"^No evidence {name}: *\S", text, re.MULTILINE)]
+    if not due:
+        return
+    if "Commit" not in files:
+        raise StartError("a review names the full reviewed commit in a line 'Commit: <sha>'")
+    if not {"Evidence", "Receipt"} <= files.keys():
+        raise StartError(f"no evidence for {', '.join(due)}: name a file with a line '<ID>: <command>' for each in 'Evidence: <file>' and its "
+                         "merge_gates.py receipt in 'Receipt: <file>', or add 'No evidence <ID>: <reason>'")
+    where = {"cwd": files["Worktree"]} if "Worktree" in files else {}
+    done = run([sys.executable, str(GATES), str(Path(files["Evidence"]).resolve()), "--check", str(Path(files["Receipt"]).resolve()),
+                "--commit", files["Commit"]], **where)
+    passed = re.findall(r"^CURRENT (.+)$", done.stdout, re.MULTILINE)
+    missing = [name for name in due if name not in passed]
+    if missing:
+        raise StartError(f"no passing evidence for {', '.join(missing)} on {files['Commit']}: {(done.stdout or done.stderr).strip()[-300:]}")
+
+
+def review_brief(task: str, findings: str, commit: str) -> str:
+    sent, path = told(task), Path(findings).resolve()
+    name = re.fullmatch(r"(.*?)(\d+)", path.stem)
+    if not name:
+        raise StartError(f"the findings file ends in the number of its review, such as <task>-1.json, not {path.name}")
+    number, checks = int(name.group(2)), listed(sent, "Checks")
+    lines = [f"# Review {number}", f"Findings: {path}", f"Task: {Path(task).resolve()}", f"Commit: {commit}"]
+    if number == 1:
+        lines += ["Real run:", *(["Evidence:", "Receipt:"] if checks else [])]
+    else:
+        previous = path.with_name(f"{name.group(1)}{number - 1}{path.suffix}")
+        lines += [f"Previous: {previous}", *(f"Proof {item}:" for item in due_fixes(str(previous)))]
+    for title, items in (("Done when", listed(sent, "Done when")), ("Checks", checks)):
+        lines += ["", f"## {title}", *(f"- {item}" for item in items)] if items else []
+    return "\n".join([*lines, "", run([sys.executable, str(TRIAGE), "--questions"]).stdout.strip()])
+
+
+def check_brief(rest: list[str], model: str | None = None, starts: bool = False) -> None:
     path = Path(rest[rest.index("--spec-file") + 1]) if "--spec-file" in rest[:-1] else None
     text = path.read_text() if path and path.is_file() else ""
     review = REVIEW_BRIEF.search(text)
     if not text or text.startswith("# Read-only"):
         return
-    if not review and not FIX_BRIEF.search(text):
+    task = not review and not FIX_BRIEF.search(text)
+    if task:
         check_task(text)
+    if starts and (task or review):
+        check_tier(text, model, bool(review))
+    if task:
         return
-    files = dict(re.findall(r"^(Findings|Previous): *(.+?) *$", text, re.MULTILINE))
+    files = dict(re.findall(r"^(Findings|Previous|Task|Commit|Worktree|Evidence|Receipt): *(\S.*?) *$", text, re.MULTILINE))
     if "Findings" not in files:
         raise StartError("a review or fix brief names its findings file in a line 'Findings: <path>'")
     later = re.search(r"\A# (?:Review|Fix round) (\d+)", text)
@@ -166,8 +295,10 @@ def check_brief(rest: list[str]) -> None:
         questions = run([sys.executable, str(TRIAGE), "--questions"]).stdout.strip()
         if not questions or questions not in text:
             raise StartError(f"a review brief contains the output of: python3 {TRIAGE} --questions")
+        checks = check_same_exam(text, files, questions)
         if number == 1:
             check_real_run(text)
+            check_evidence(text, files, checks)
         if "Previous" in files and not Path(files["Previous"]).is_file():
             raise StartError(f"no findings file at {files['Previous']}")
         if "Previous" in files:
@@ -184,6 +315,19 @@ def check_brief(rest: list[str]) -> None:
     if due != asked:
         raise StartError(f"'## Fix' differs from the triage of {files['Findings']}: "
                          f"missing {sorted(due - asked)}, not allowed {sorted(asked - due)}")
+    ids = {item.rsplit("] ", 1)[-1] for item in due}
+    unruled = ids - set(re.findall(r"^Rule (\S+): *\S", text, re.MULTILINE))
+    if unruled:
+        raise StartError(f"no rule for {sorted(unruled)}: add a line 'Rule <ID>: <the rule it broke, and every other place that can break it>', "
+                         "so that the fix covers the whole kind of failure")
+
+
+def record_task(rest: list[str]) -> None:
+    """Keep what the executor was told, so that a later edit of the brief cannot change it."""
+    path = Path(rest[rest.index("--spec-file") + 1]) if "--spec-file" in rest[:-1] else None
+    text = path.read_text() if path and path.is_file() else ""
+    if text and not text.startswith("# Read-only") and not REVIEW_BRIEF.search(text) and not FIX_BRIEF.search(text):
+        sent_copy(path).write_text(text)
 
 
 def create_session(harness: dict, model: str, worktree: Path) -> str:
@@ -234,10 +378,18 @@ def main(argv: list[str] | None = None) -> int:
         try:
             Path(argv[1]).read_text()
             check_brief(["--spec-file", argv[1]])
+            record_task(["--spec-file", argv[1]])
         except (OSError, StartError) as error:
             print(f"refused: {error}")
             return 1
         print("accepted")
+        return 0
+    if argv[:1] == ["--review"] and len(argv) == 4:
+        try:
+            print(review_brief(*argv[1:]))
+        except (OSError, StartError) as error:
+            print(f"refused: {error}", file=sys.stderr)
+            return 1
         return 0
     split = argv.index("--") if "--" in argv else len(argv)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -252,7 +404,7 @@ def main(argv: list[str] | None = None) -> int:
     harness = SESSION_HARNESSES.get(args.agent) if args.model else None
     started: dict = {}
     try:
-        check_brief(rest)
+        check_brief(rest, args.model, starts=True)
         if harness:
             worktree = Path(args.worktree.removeprefix("path:"))
             if not worktree.is_dir():
@@ -271,6 +423,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({**started, "started": False, "error": str(error)}))
         return 1
     code = done.returncode
+    if not code:
+        record_task(rest)
     if harness and not code:
         started["submitted"] = submitted(orca, harness, started["terminal"], args.pause)
         if not started["submitted"]:

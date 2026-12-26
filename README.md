@@ -57,6 +57,7 @@ Every change goes through all of these stages. A stage with nothing to act on is
 | Design | A short design doc. A small, settled change needs none. | [`rstack-minimal-design-docs`](skills/rstack-minimal-design-docs/SKILL.md) |
 | Plan | Each task gets a `Done when` list and a priority: `Launch` now, or `Later` when you choose it. Every written spec and plan has a sequence diagram. | [`rstack-sequence-diagram`](skills/rstack-sequence-diagram/SKILL.md) |
 | Build | One worker per task, or the agent itself, inside the files the task allows. | [`rstack-changes-model`](skills/rstack-changes-model/SKILL.md) |
+| Agree on the review | Before coding, the review model lists how it will try to break each task. The executor and the reviewer get the same list, and a script refuses anything else in the review brief. | [`rstack-standardize-agent-behavior`](skills/rstack-standardize-agent-behavior/SKILL.md#agree-on-the-review-before-coding) |
 | Review | A fresh reviewer answers fixed questions, and a script works out the verdict. Critical and High block. Medium and Low are deferred. | [`rstack-triage`](skills/rstack-triage/SKILL.md) |
 | Fix once | A second review checks the fixes. If something still blocks, you choose: ship, fix again, or postpone. | [`rstack-proof`](skills/rstack-proof/SKILL.md) |
 | Learn | Lessons go into the plan, and the feature record is closed. | [`rstack-retrospective-memory`](skills/rstack-retrospective-memory/SKILL.md), [`rstack-finish`](skills/rstack-finish/SKILL.md) |
@@ -84,7 +85,7 @@ These need `python3` and `git`.
 
 | Skill | What it does |
 | --- | --- |
-| [`rstack-triage`](skills/rstack-triage/SKILL.md) | Works out severity and verdict from the reviewer's answers. |
+| [`rstack-triage`](skills/rstack-triage/SKILL.md) | Works out severity, verdict, and origin from the reviewer's answers, and counts over saved reviews how often the first one passed. |
 | [`rstack-proof`](skills/rstack-proof/SKILL.md) | Shows that a fix's test fails without it, and whether a check result still counts. |
 | [`rstack-record`](skills/rstack-record/SKILL.md) | Keeps decisions, known bugs, and your checklist in one record per feature. |
 | [`rstack-finish`](skills/rstack-finish/SKILL.md) | Closes that record, and refuses while something is still open. |

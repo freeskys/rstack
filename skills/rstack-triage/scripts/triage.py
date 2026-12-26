@@ -3,13 +3,17 @@
 
 Input is a JSON list of findings: id, title, location, harm, trigger, and proof: `run` with `command` and
 `output`, or `quote` for harm `requirement`. `--questions` prints the answers a reviewer can choose from.
-Optional keys: `size`, the measured size a failure needs and the largest one real examples reach, `before`, a run that shows the same failure without the change under review, which puts the finding
+Optional keys: `check`, the item of the brief that the failure breaks, `size`, the measured size a failure needs and the largest one real examples reach, `before`, a run that shows the same failure without the change under review, which puts the finding
 outside its scope, `fixed`, the run that shows the failure is gone, `changed`, why a fact differs from the
 `--previous` review, `from_fix`, a run that shows it worked before the last fix, and the user's own words in
 `approved`, when they choose to fix a finding now, or `accepted`, when they ship with it. The policy file belongs to the user.
 
 With `--previous`, a new finding blocks only when the last fix caused it or it is a security problem. The user decides
 on any other new Critical or High one, so that a review of fixes cannot start the search again.
+
+`## Origin` says where each finding comes from: `contract`, something the executor was told; `repo-rule`, the repository's rules;
+`fix-caused`; or `plan-gap`, something nobody told the executor. It never changes a severity or the verdict. `--stats <folder>` counts
+the first reviews that passed, the reviews per task, and the origins over the findings files `<task>-<N>.json` in a folder.
 """
 from __future__ import annotations
 
@@ -44,6 +48,7 @@ TRIGGERS = {
     "precondition": "another defect or already corrupt data must exist first; a person's mistake is a `condition`",
 }
 POLICY = ".rstack-triage.json"
+RULE_FILES = ("AGENTS.md", "CLAUDE.md", "GEMINI.md")
 # A size is out of reach when it fails only at FAR times the largest one found in at least SAMPLES real examples.
 FAR, SAMPLES = 10, 10
 
@@ -68,6 +73,8 @@ def questions() -> str:
               'Add `"before": {"command": "...", "output": "..."}` when a run on the revision the change started from shows the '
               "same failure. That finding is outside the scope of this change. The problem the change was asked to solve, and an "
               "approved requirement, are always inside.", "",
+              'Add `"check": "C2"` when the failure breaks that item of `## Checks`, or `"check": "A1"` for an item of '
+              "`## Added after the work started`. The lists do not limit you: report a failure that no item covers too, without `check`.", "",
               "After an earlier review, check the findings that were due and what their fixes changed. Do not search the rest of the "
               'work again. Add `"from_fix": {"command": "...", "output": "..."}` to a new finding when a run on the commit before the '
               "fix shows that it worked there.", "",
@@ -110,6 +117,8 @@ def check(findings: list[dict], previous: list[dict]) -> None:
                 raise ValueError(f"{name}: {key} must be one of {', '.join(allowed)}")
         if not item.get("title") or not item.get("location"):
             raise ValueError(f"{name}: title and location are required")
+        if "check" in item and not re.fullmatch(r"[CA]\d+", str(item["check"])):
+            raise ValueError(f"{name}: check is the number of one item of the brief, such as C2; leave it out when no item covers the failure")
         if item["harm"] == "requirement" and not item.get("quote"):
             raise ValueError(f"{name}: harm requirement needs the quote of the requirement")
         if "before" in item and (item["harm"] == "requirement" or not ran(item["before"])):
@@ -196,6 +205,56 @@ def sections(findings: list[dict], policy: list[dict], known: set[str] | None = 
     return result
 
 
+def origin(item: dict) -> str:
+    check = item.get("check", "")
+    if "from_fix" in item:
+        return "fix-caused"
+    if item["harm"] == "requirement" and not check:
+        return "repo-rule" if Path(item.get("source", "")).name in RULE_FILES else "contract"
+    return "contract" if check.startswith("C") else "plan-gap"
+
+
+def origins(findings: list[dict]) -> dict[str, list[str]]:
+    result: dict[str, list[str]] = {}
+    for item in findings:
+        if "before" not in item:
+            result.setdefault(origin(item), []).append(item["id"])
+    return dict(sorted(result.items()))
+
+
+def stats(folder: Path, policy: Path | None = None) -> str:
+    rules_file = policy or Path(POLICY)
+    rules = json.loads(rules_file.read_text()) if rules_file.is_file() else []
+    tasks: dict[str, dict[int, list[dict]]] = {}
+    unread = []
+    for path in sorted(folder.glob("*.json")):
+        name = re.fullmatch(r"(.*?)(\d+)", path.stem)
+        try:
+            items = json.loads(path.read_text()) if name else None
+            if isinstance(items, list):
+                check(items, [])
+                tasks.setdefault(name.group(1), {})[int(name.group(2))] = items
+        except (ValueError, KeyError, TypeError, AttributeError):
+            unread.append(path.name)
+    passed = fair = reviews = 0
+    counts: dict[str, int] = {}
+    for rounds in tasks.values():
+        seen: set[str] = set()
+        reviews += len(rounds)
+        for place, number in enumerate(sorted(rounds)):
+            found = [origin(item) for item in rounds[number] if item["id"] not in seen and "before" not in item
+                     and severity(item, rules) in ("Critical", "High")]
+            seen |= {item["id"] for item in rounds[number]}
+            for name in found:
+                counts[name] = counts.get(name, 0) + 1
+            if not place:
+                passed, fair = passed + (not found), fair + (set(found) <= {"plan-gap"})
+    lines = [f"tasks reviewed: {len(tasks)}", f"first review passed: {passed} of {len(tasks)}",
+             f"first review passed, plan gaps aside: {fair} of {len(tasks)}", f"reviews per task: {reviews / max(len(tasks), 1):.2f}",
+             "blocking findings: " + (", ".join(f"{name} {count}" for name, count in sorted(counts.items())) or "none")]
+    return "\n".join(lines + ([f"not read: {', '.join(unread)}"] if unread else []))
+
+
 def verdict(parts: dict[str, list[str]]) -> str:
     if any(line.startswith(("[Critical", "[High")) for line in parts["Fix"]):
         return "CHANGES NEEDED"
@@ -217,7 +276,13 @@ def main() -> int:
     parser.add_argument("--previous", type=Path, help="the findings file of the review before this one")
     parser.add_argument("--policy", type=Path, help=f"default: {POLICY} in the current directory")
     parser.add_argument("--questions", action="store_true", help="print the text for a reviewer's brief")
+    parser.add_argument("--stats", type=Path, metavar="FOLDER", help="count passes, reviews, and origins over saved findings files")
     args = parser.parse_args()
+    if args.stats:
+        if not args.stats.is_dir():
+            parser.error(f"no folder at {args.stats}")
+        print(stats(args.stats, args.policy))
+        return 0
     if args.questions:
         print(questions())
         return 0
@@ -225,7 +290,8 @@ def main() -> int:
         parser.error("name a findings file or use --questions")
     try:
         parts = load(args.findings, args.previous, args.policy)
-        check_evidence(json.loads(args.findings.read_text()))
+        items = json.loads(args.findings.read_text())
+        check_evidence(items)
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"triage: {error}", file=sys.stderr)
         return 2
@@ -233,6 +299,9 @@ def main() -> int:
     for name, lines in parts.items():
         if lines:
             print(f"\n## {name}\n" + "\n".join(f"{number}. {line}" for number, line in enumerate(lines, 1)))
+    found = origins(items)
+    if found:
+        print("\n## Origin\n" + "\n".join(f"{number}. {name}: {', '.join(ids)}" for number, (name, ids) in enumerate(found.items(), 1)))
     return 0
 
 
