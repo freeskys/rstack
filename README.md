@@ -19,7 +19,7 @@ Reuse existing installations. Ask before changing repository instructions.
    install option and ask before installing it.
 2. Install rstack-standardize-agent-behavior, rstack-changes-model,
    rstack-pr-handoff, rstack-sequence-diagram, rstack-minimal-design-docs,
-   rstack-retrospective-memory, rstack-modernize, rstack-sandbox, rstack-triage, rstack-proof, rstack-record, and rstack-finish from https://github.com/freeskys/rstack
+   rstack-retrospective-memory, rstack-modernize, rstack-sandbox, rstack-triage, rstack-proof, rstack-record, rstack-finish, and 5-why from https://github.com/freeskys/rstack
    with the Skills CLI. In orca mode, also install rstack-standardize-agent-behavior-with-orca.
 3. Install Superpowers from https://github.com/obra/superpowers and core Ponytail from
    https://github.com/DietrichGebert/ponytail, using each agent's installer or the Skills CLI.
@@ -89,6 +89,12 @@ These need `python3` and `git`.
 | [`rstack-proof`](skills/rstack-proof/SKILL.md) | Shows that a fix's test fails without it, and whether a check result still counts. |
 | [`rstack-record`](skills/rstack-record/SKILL.md) | Keeps decisions, known bugs, and your checklist in one record per feature. |
 | [`rstack-finish`](skills/rstack-finish/SKILL.md) | Closes that record, and refuses while something is still open. |
+
+## Learn from what got through
+
+| Skill | What it does |
+| --- | --- |
+| [`5-why`](skills/5-why/SKILL.md) | Finds what let a problem past the plan, the checks, or a review, and one change that stops the next one. |
 
 ## Required Matt Pocock skills
 

@@ -61,6 +61,16 @@ class OptionalWorkflowTest(unittest.TestCase):
             self.assertIn(term, section)
         self.assertIn('Critical and High findings are review blockers', BASE)
 
+    def test_triage_sends_what_got_through_to_5_why(self):
+        origins = (ROOT / 'skills/rstack-triage/SKILL.md').read_text().split('## Where a finding comes from', 1)[1].split('\n## ', 1)[0]
+        rule = next(line for line in origins.splitlines() if '../5-why/SKILL.md' in line)
+        for term in ('`plan-gap`', '`fix-caused`', 'repository rule'):
+            self.assertIn(term, rule)
+        failed = (ROOT / 'skills/rstack-triage/SKILL.md').read_text().split('one review of those fixes.', 1)[1].split('| Choice |', 1)[0]
+        for term in ('../5-why/SKILL.md', 'why the fix did not hold', 'adds no fix round'):
+            self.assertIn(term, failed)
+        self.assertIn('\nname: 5-why\n', (ROOT / 'skills/5-why/SKILL.md').read_text())
+
     def test_worker_rules_keep_guarded_text_out_of_shell_edits(self):
         rules = (ROOT / 'skills/rstack-standardize-agent-behavior/references/repository-rules.md').read_text()
         worker = rules.split('<!-- rstack:orca-worker-rules -->', 1)[1].split('````', 1)[0]

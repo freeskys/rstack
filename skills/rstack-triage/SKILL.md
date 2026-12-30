@@ -33,6 +33,8 @@ The script also prints `## Origin`. It follows from the facts in the finding, an
 | `plan-gap` | Nobody told the executor | Add it as a check to the open tasks it can also hit |
 | `fix-caused` | The last fix broke it | Change the design instead of patching again |
 
+When a finding under Fix is a `plan-gap`, is `fix-caused`, or breaks a repository rule that was broken before, use [5-why](../5-why/SKILL.md) to find what let it through. Do it once for findings with the same cause, while the fix is being made.
+
 Fix the rule, not the line: the fix brief names for each finding the rule it broke and every other place that can break it. When a fix needs a new mechanism, such as a lock, a cache, or a cleanup handler, settle its design and its checks first.
 
 `python3 "<skill-directory>/scripts/triage.py" --stats <folder>` counts over the saved findings files how many first reviews passed, how many would have passed without the plan gaps, the reviews per task, and the origins. Many plan gaps mean better checks are needed; many `contract` findings mean a stronger executor or better evidence. Findings written before `check` existed count as plan gaps.
@@ -43,7 +45,9 @@ A problem that was there before the change belongs to other work, even when it i
 
 ## Later reviews
 
-A task gets one full review, one fix round, and one review of those fixes. The second review checks the fixes and what they changed; it does not search the rest again. If it does not pass, stop and ask the user once, with every open finding, what it costs in practice, and your recommendation:
+A task gets one full review, one fix round, and one review of those fixes. The second review checks the fixes and what they changed; it does not search the rest again. If it does not pass, stop. For each cause that survived the fix or came from it, use [5-why](../5-why/SKILL.md) once to find why the fix did not hold, and continue an earlier chain instead of starting a new one. This adds no fix round. When the evidence does not explain a failure in the code, say so, and recommend finding it by debugging before another fix.
+
+Then ask the user once, with every open finding, what it costs in practice, and your recommendation, which names the cause and whether it is proven:
 
 | Choice | What you do |
 | --- | --- |
