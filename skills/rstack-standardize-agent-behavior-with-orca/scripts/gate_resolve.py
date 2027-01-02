@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Resolve an Orca gate only when the scope, the checks and the review of its commit all pass.
+"""Verify a reviewed commit and optionally resolve its Orca gate.
 
-    gate_resolve.py --gate <id> --findings <file> [--previous <file>] --commit <sha> --into <ref>
+    gate_resolve.py (--gate <id> | --verify-only) --findings <file> [--previous <file>] --commit <sha> --into <ref>
                     --brief <file> --gates <file> --receipt <file> [--orca <exe>] [--dry-run]
 
 The findings file is the reviewer's, and `triage.py` of the rstack-triage skill works out the verdict from it.
 The gate resolves only when that verdict is PASS, the commit changes no file outside the `Files:` line of the task
 brief since its `Start:` commit, the `merge_gates.py` receipt is current for the commit, and the commit is an ancestor
-of <ref>, the dependent's start ref. It then runs `orca orchestration gate-resolve`; with --dry-run it prints that command instead.
+of <ref>, the dependent's start ref. With --verify-only it reports success without invoking Orca.
+Otherwise it runs `orca orchestration gate-resolve`; with --dry-run it prints that command instead.
 """
 import argparse
 import re
@@ -33,7 +34,8 @@ def refusal(script, *args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--gate", required=True)
+    ap.add_argument("--gate")
+    ap.add_argument("--verify-only", action="store_true")
     ap.add_argument("--findings", required=True)
     ap.add_argument("--previous")
     ap.add_argument("--commit", required=True)
@@ -43,6 +45,8 @@ def main():
     ap.add_argument("--orca", default="orca")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
+    if not args.gate and not args.verify_only:
+        ap.error("--gate is required unless --verify-only is used")
     triage = subprocess.run([sys.executable, str(TRIAGE), args.findings, *(["--previous", args.previous] if args.previous else [])],
                             capture_output=True, text=True)
     if triage.returncode or triage.stdout.splitlines()[0] != "Verdict: PASS":
@@ -66,6 +70,9 @@ def main():
     if problem:
         print(f"refused: {problem}")
         return 1
+    if args.verify_only:
+        print(f"PASS on {sha}, integrated into {args.into}")
+        return 0
     cmd = [args.orca, "orchestration", "gate-resolve", "--id", args.gate,
            "--resolution", f"PASS on {sha[:8]}, integrated into {args.into}"]
     if args.dry_run:

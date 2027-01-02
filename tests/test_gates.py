@@ -175,6 +175,18 @@ class GateResolveTest(Repo):
                 self.assertEqual(code, 0, out)
                 self.assertIn("gate-resolve", out)
 
+    def test_verify_only_checks_the_same_gate_without_orca(self):
+        head = self.commit("b.txt")
+        self.findings()
+        code, out = self.resolve(head, "HEAD", "--verify-only", "--orca", "/no/orca")
+        self.assertEqual(code, 0, out)
+        self.assertIn("PASS", out)
+        self.assertNotIn("gate-resolve", out)
+        self.findings("blocked")
+        code, out = self.resolve(head, "HEAD", "--verify-only")
+        self.assertEqual(code, 1, out)
+        self.assertIn("CHANGES NEEDED", out)
+
     def test_the_triage_decides_not_a_typed_verdict(self):
         head = self.commit("b.txt")
         self.findings("blocked", verdict="PASS")

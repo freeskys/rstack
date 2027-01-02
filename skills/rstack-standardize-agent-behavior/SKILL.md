@@ -19,6 +19,8 @@ During setup, run `rtk --version` as a preflight. For agent settings the validat
 
 The base audit leaves the choice of multi-task execution workflow to the user.
 
+If the repository has a `## Workflow orchestrator` setting, use the [Orca workflow](../rstack-standardize-agent-behavior-with-orca/SKILL.md) for `Orca` or the [T3 Code workflow](../rstack-standardize-agent-behavior-with-t3-code/SKILL.md) for `T3 Code`. Use [rstack-change-orchestrator](../rstack-change-orchestrator/SKILL.md) to set or switch it. Without a saved setting, follow the repository's existing routing.
+
 Report static audit results, live skill discovery, launch compatibility, and end-to-end execution separately when they are in scope. A pass at one level does not prove the others; name each unverified level without implying it failed.
 
 ## Optional unattended execution
